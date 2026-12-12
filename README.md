@@ -70,6 +70,6 @@ That starts the Vite/React UI at [http://127.0.0.1:5173](http://127.0.0.1:5173) 
 npm run desktop:electron
 ```
 
-Sign-in is RFID-only. Demo UIDs (type them and press Enter, or use the on-screen cards): `04A1B2C3` (physician), `04D4E5F6` (nurse). Mock verify returns staff identity, role, and session token.
+Sign-in is RFID-only. With Spring Boot up, tap a USB reader card (keyboard wedge) or use seeded UIDs `04A1B2C3D4` (Elira / HEAD_DOCTOR) and `04E5F6A7B8` (Genti / DOCTOR). An unknown physical card can be bound to demo staff from the lock screen.
 
 While the desk is locked, patient/case details are not shown. A mock ambulance report is pushed on `emergency.created` shortly after load (or click **Simulate ambulance report**): the Flash Alert names that a case arrived, but PHI appears only after RFID unlock. **Lock desk** hides the case screen again.

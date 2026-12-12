@@ -151,6 +151,13 @@ h3 {
   margin-top: 0.85rem;
 }
 
+.lock__bind {
+  margin-top: 0.85rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--amber);
+  border-radius: 4px;
+}
+
 .note-form {
   display: grid;
   gap: 0.35rem;
