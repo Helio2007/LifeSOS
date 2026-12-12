@@ -85,11 +85,40 @@ Success (`packages/contracts/json/rfid-verify-response.json`):
   "initials": "EH",
   "zoneCode": "ER-A",
   "zoneName": "Salla e Urgjencës A",
-  "displayRole": "Head doctor"
+  "displayRole": "Head doctor",
+  "myRooms": ["ER-A", "ER-B"]
 }
 ```
 
 `token` is a JWT with a `role` claim (`DOCTOR` / `HEAD_DOCTOR` / `ADMIN` / `PARAMEDIC`). Extra fields are additive. `role` stays `PHYSICIAN` for doctors so existing clients keep working.
+
+`myRooms` is the list of `hospital_zones.code` values this staff may read **right now**. A normal `DOCTOR` gets rooms with an active `zone_shifts` row. `HEAD_DOCTOR` gets every room.
+
+## Room access and who may do what
+
+Spring Security still gates apps: `/api/er/**` is `DOCTOR` + `HEAD_DOCTOR`, `/api/admin/**` is `ADMIN`, `/api/mobile/**` is `PARAMEDIC`. Service-level checks then filter rooms.
+
+| Method | Path | DOCTOR | HEAD_DOCTOR | ADMIN |
+| --- | --- | --- | --- | --- |
+| POST | `/api/rfid/verify` `client=DESKTOP` | yes | yes | 403 |
+| POST | `/api/rfid/verify` `client=WEB` | 403 | 403 | yes |
+| GET | `/api/er/me` | own session | own session | 403 |
+| GET | `/api/er/rooms` | own rooms only | all rooms | 403 |
+| GET | `/api/er/rooms/{code}` | own, else 403 | all | 403 |
+| PATCH | `/api/er/rooms/{code}` | 403 | open/close | 403 |
+| GET | `/api/er/emergencies` | cases in own rooms | all | 403 |
+| GET | `/api/er/emergencies/{id}` | own rooms, else 403 | all | 403 |
+| POST | `/api/er/emergencies/{id}/notes` | own rooms | all rooms | 403 |
+| POST | `/api/er/emergencies/{id}/treatments` | own rooms | all rooms | 403 |
+| PATCH | `/api/er/emergencies/{id}/status` | 403 | valid next status only | 403 |
+| POST | `/api/er/moves` | 403 | free bed only | 403 |
+| PATCH | `/api/er/beds/{id}` | 403 | AVAILABLE / NEEDS_CLEANING / OUT_OF_SERVICE | 403 |
+| POST | `/api/er/shifts` | 403 | assign doctor shift | 403 |
+| GET | `/api/admin/overview` | 403 | 403 | yes (no medical actions) |
+
+**Admin does not move patients or change emergency status.** Those are head-doctor actions. The Command Center stays overview, ambulances, beds, staff, schedules, stats.
+
+WebSocket: `HEAD_DOCTOR` may subscribe `/topic/er` (everything) and `/topic/er/{zoneCode}`. `DOCTOR` may only subscribe `/topic/er/{zoneCode}` for a room they currently hold a shift in. Flash Alerts for a doctor fire only on that room topic.
 
 Unknown UID → `401` or `404` with no staff token. The ER terminal uses this response as the **session**: identity, role, and token. There is no username/password path on the desk. Until a successful verify, the UI stays on a lock screen and must not show patient/case details (Flash Alert may only say that a case arrived).
 

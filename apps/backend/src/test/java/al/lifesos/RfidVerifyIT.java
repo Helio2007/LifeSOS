@@ -15,6 +15,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import al.lifesos.er.ErAccess;
 import al.lifesos.rfid.RfidException;
 import al.lifesos.rfid.RfidService;
 import al.lifesos.rfid.RfidVerifyResponse;
@@ -41,7 +42,7 @@ class RfidVerifyIT {
 		Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate();
 		jdbc = new JdbcTemplate(ds);
 		jwt = new JwtService("lifesos-demo-hmac-not-for-production-use-32", 3600);
-		rfid = new RfidService(jdbc, jwt);
+		rfid = new RfidService(jdbc, jwt, new ErAccess(jdbc));
 	}
 
 	@Test
@@ -52,6 +53,7 @@ class RfidVerifyIT {
 		assertThat(session.displayRole()).isEqualTo("Head doctor");
 		assertThat(session.initials()).isEqualTo("EH");
 		assertThat(session.zoneCode()).isEqualTo("ER-A");
+		assertThat(session.myRooms()).containsExactly("ER-A", "ER-B");
 		assertThat(session.specialty()).isEqualTo("Emergency medicine");
 		assertThat(session.shiftStart()).isNotBlank();
 		assertThat(session.staffId()).isEqualTo("10000000-0000-0000-0000-000000000002");

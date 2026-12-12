@@ -12,7 +12,10 @@ public final class WsDestinations {
 		if (destination == null || dbRole == null) {
 			return false;
 		}
-		if (destination.startsWith(ER_ALERTS)) {
+		if (ER_ALERTS.equals(destination)) {
+			return "HEAD_DOCTOR".equals(dbRole);
+		}
+		if (destination.startsWith(ER_ALERTS + "/")) {
 			return "DOCTOR".equals(dbRole) || "HEAD_DOCTOR".equals(dbRole);
 		}
 		if (destination.startsWith(COMMAND_CENTER)) {

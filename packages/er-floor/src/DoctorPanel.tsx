@@ -13,6 +13,7 @@ export interface DoctorIdentity {
   photoUrl?: string | null;
   shiftStart?: string | null;
   shiftEnd?: string | null;
+  myRooms?: string[] | null;
 }
 
 function formatClock(iso: string | null | undefined): string {
@@ -52,12 +53,21 @@ export function DoctorPanel({
   }, []);
 
   const initials = doctor.initials || initialsOf(doctor.name) || "DR";
-  const room = doctor.zoneCode
-    ? `${doctor.zoneCode}${doctor.zoneName ? ` · ${doctor.zoneName}` : ""}`
-    : "Unassigned";
+  const head = (doctor.displayRole ?? "").toLowerCase().includes("head");
+  const myRooms = (doctor.myRooms?.filter(Boolean) ?? []).length
+    ? doctor.myRooms!.filter(Boolean)
+    : doctor.zoneCode
+      ? [doctor.zoneCode]
+      : [];
+  const room = myRooms.length
+    ? myRooms.join(", ")
+    : doctor.zoneCode
+      ? `${doctor.zoneCode}${doctor.zoneName ? ` · ${doctor.zoneName}` : ""}`
+      : "Unassigned";
 
   return (
     <aside className="ls-doc" aria-label="Logged-in doctor">
+      {head ? <p className="ls-doc__head-badge">Head Doctor</p> : null}
       <header className="ls-doc__head">
         {doctor.photoUrl ? (
           <img className="ls-doc__photo" src={doctor.photoUrl} alt="" />
@@ -80,7 +90,7 @@ export function DoctorPanel({
 
       <dl className="ls-doc__facts">
         <div>
-          <dt>Room</dt>
+          <dt>My rooms</dt>
           <dd>{room}</dd>
         </div>
         <div>
@@ -179,14 +189,22 @@ export function enrichDoctor(staff: DoctorIdentity): DoctorIdentity {
 
 export function myPatientsOf(
   cases: FloorCase[],
-  staff: { staffId: string; name: string; zoneCode?: string | null; displayRole?: string | null },
+  staff: {
+    staffId: string;
+    name: string;
+    zoneCode?: string | null;
+    displayRole?: string | null;
+    myRooms?: string[] | null;
+  },
 ): FloorCase[] {
   const head = (staff.displayRole ?? "").toLowerCase().includes("head");
+  const rooms = new Set(staff.myRooms ?? []);
   return cases.filter((item) => {
     if (String(item.status) === "COMPLETED") return false;
+    if (head) return true;
     if (item.assignedDoctorId && item.assignedDoctorId === staff.staffId) return true;
     if (item.assignedDoctor && item.assignedDoctor === staff.name) return true;
-    if (head && staff.zoneCode && item.zoneCode === staff.zoneCode && item.bedNumber) return true;
+    if (item.zoneCode && (rooms.has(item.zoneCode) || item.zoneCode === staff.zoneCode)) return true;
     return false;
   });
 }

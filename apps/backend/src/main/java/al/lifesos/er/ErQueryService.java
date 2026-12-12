@@ -13,24 +13,100 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import al.lifesos.api.ApiException;
+import al.lifesos.security.StaffPrincipal;
+
 @Service
 public class ErQueryService {
 
 	private final JdbcTemplate jdbc;
+	private final ErAccess access;
 
-	public ErQueryService(JdbcTemplate jdbc) {
+	public ErQueryService(JdbcTemplate jdbc, ErAccess access) {
 		this.jdbc = jdbc;
+		this.access = access;
 	}
 
 	public List<ErRoomView> rooms() {
-		List<Map<String, Object>> zones = jdbc.queryForList(
+		return roomsFor(null);
+	}
+
+	public List<ErRoomView> roomsFor(StaffPrincipal principal) {
+		List<ErRoomView> rooms = loadRooms(null);
+		if (principal == null || access.isHead(principal)) {
+			return rooms;
+		}
+		List<String> mine = access.myZoneCodes(principal);
+		return rooms.stream().filter((room) -> mine.contains(room.code())).toList();
+	}
+
+	public ErRoomView room(String code) {
+		List<ErRoomView> rooms = loadRooms(code);
+		if (rooms.isEmpty()) {
+			throw ApiException.notFound("Unknown room");
+		}
+		return rooms.get(0);
+	}
+
+	public ErCaseView emergency(UUID id) {
+		List<ErCaseView> rows = mapCases(jdbc.queryForList(caseSql() + " AND e.id = ?", id));
+		if (rows.isEmpty()) {
+			throw ApiException.notFound("Unknown emergency");
+		}
+		return rows.get(0);
+	}
+
+	public BedView bed(UUID id) {
+		List<BedView> rows = jdbc.query(
 				"""
-						SELECT z.id, z.code, z.name, z.head_doctor_id,
-						       u.first_name, u.last_name, u.role
-						FROM hospital_zones z
-						LEFT JOIN users u ON u.id = z.head_doctor_id
-						ORDER BY z.code
-						""");
+						SELECT b.id, b.bed_number, b.status, b.status_changed_at,
+						       p.first_name, p.last_name, p.is_unidentified, p.temp_identifier,
+						       e.id AS emergency_id, e.status AS case_status, e.priority
+						FROM beds b
+						LEFT JOIN emergencies e ON e.assigned_bed_id = b.id AND e.status <> 'COMPLETED'
+						LEFT JOIN patients p ON p.id = e.patient_id
+						WHERE b.id = ?
+						""",
+				(rs, i) -> new BedView(
+						rs.getString("id"),
+						rs.getString("bed_number"),
+						rs.getString("status"),
+						patientLabel(
+								rs.getBoolean("is_unidentified"),
+								rs.getString("first_name"),
+								rs.getString("last_name"),
+								rs.getString("temp_identifier")),
+						rs.getString("case_status"),
+						rs.getString("priority"),
+						rs.getString("emergency_id"),
+						iso(rs.getTimestamp("status_changed_at"))),
+				id);
+		if (rows.isEmpty()) {
+			throw ApiException.notFound("Unknown bed");
+		}
+		return rows.get(0);
+	}
+
+	private List<ErRoomView> loadRooms(String code) {
+		List<Map<String, Object>> zones = code == null
+				? jdbc.queryForList(
+						"""
+								SELECT z.id, z.code, z.name, z.status, z.head_doctor_id,
+								       u.first_name, u.last_name, u.role
+								FROM hospital_zones z
+								LEFT JOIN users u ON u.id = z.head_doctor_id
+								ORDER BY z.code
+								""")
+				: jdbc.queryForList(
+						"""
+								SELECT z.id, z.code, z.name, z.status, z.head_doctor_id,
+								       u.first_name, u.last_name, u.role
+								FROM hospital_zones z
+								LEFT JOIN users u ON u.id = z.head_doctor_id
+								WHERE z.code = ?
+								ORDER BY z.code
+								""",
+						code);
 		List<ErRoomView> rooms = new ArrayList<>();
 		for (Map<String, Object> zone : zones) {
 			UUID zoneId = (UUID) zone.get("id");
@@ -95,6 +171,7 @@ public class ErQueryService {
 					String.valueOf(zone.get("id")),
 					String.valueOf(zone.get("code")),
 					String.valueOf(zone.get("name")),
+					string(zone.get("status")),
 					head,
 					doctors,
 					paramedics,
@@ -105,7 +182,21 @@ public class ErQueryService {
 	}
 
 	public List<ErCaseView> emergencies() {
-		return mapCases(jdbc.queryForList(caseSql() + " ORDER BY e.created_at DESC"));
+		return emergenciesFor(null);
+	}
+
+	public List<ErCaseView> emergenciesFor(StaffPrincipal principal) {
+		if (principal == null || access.isHead(principal)) {
+			return mapCases(jdbc.queryForList(caseSql() + " ORDER BY e.created_at DESC"));
+		}
+		List<String> mine = access.myZoneCodes(principal);
+		if (mine.isEmpty()) {
+			return List.of();
+		}
+		String placeholders = String.join(",", mine.stream().map((code) -> "?").toList());
+		return mapCases(jdbc.queryForList(
+				caseSql() + " AND z.code IN (" + placeholders + ") ORDER BY e.created_at DESC",
+				mine.toArray()));
 	}
 
 	private List<ErCaseView> casesForZone(String zoneCode) {

@@ -59,7 +59,10 @@ interface ErContextValue {
   setRoomFilter: (code: string) => void;
   ackAlert: () => void;
   updateStatus: (status: EmergencyStatus, emergencyId?: string) => Promise<void>;
-  addNote: (text: string) => Promise<void>;
+  addNote: (text: string, emergencyId?: string) => Promise<void>;
+  movePatient: (emergencyId: string, toBedId: string) => Promise<void>;
+  setBedStatus: (bedId: string, status: string) => Promise<void>;
+  setRoomStatus: (code: string, status: string) => Promise<void>;
 }
 
 const ErContext = createContext<ErContextValue | null>(null);
@@ -301,6 +304,24 @@ export function ErProvider({ children }: { children: ReactNode }) {
         const updated = await api.updateStatus(id, status, actor);
         upsert(updated);
         setSelectedId(id);
+        if (actor.token) await loadDesk(actor.token);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [loadDesk, requireStaff, selectedId, upsert],
+  );
+
+  const addNote = useCallback(
+    async (text: string, emergencyId?: string) => {
+      const id = emergencyId ?? selectedId;
+      if (!id) return;
+      const actor = requireStaff();
+      setBusy(true);
+      try {
+        const updated = await api.addNote(id, text, actor);
+        upsert(updated);
+        setSelectedId(id);
       } finally {
         setBusy(false);
       }
@@ -308,19 +329,50 @@ export function ErProvider({ children }: { children: ReactNode }) {
     [requireStaff, selectedId, upsert],
   );
 
-  const addNote = useCallback(
-    async (text: string) => {
-      if (!selectedId) return;
+  const movePatient = useCallback(
+    async (emergencyId: string, toBedId: string) => {
       const actor = requireStaff();
+      if (!actor.token) return;
       setBusy(true);
       try {
-        const updated = await api.addNote(selectedId, text, actor);
+        const updated = await api.movePatient(actor.token, emergencyId, toBedId);
         upsert(updated);
+        await loadDesk(actor.token);
       } finally {
         setBusy(false);
       }
     },
-    [requireStaff, selectedId, upsert],
+    [loadDesk, requireStaff, upsert],
+  );
+
+  const setBedStatus = useCallback(
+    async (bedId: string, status: string) => {
+      const actor = requireStaff();
+      if (!actor.token) return;
+      setBusy(true);
+      try {
+        await api.setBedStatus(actor.token, bedId, status);
+        await loadDesk(actor.token);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [loadDesk, requireStaff],
+  );
+
+  const setRoomStatus = useCallback(
+    async (code: string, status: string) => {
+      const actor = requireStaff();
+      if (!actor.token) return;
+      setBusy(true);
+      try {
+        await api.setRoomStatus(actor.token, code, status);
+        await loadDesk(actor.token);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [loadDesk, requireStaff],
   );
 
   const selected = useMemo(
@@ -358,6 +410,9 @@ export function ErProvider({ children }: { children: ReactNode }) {
       ackAlert,
       updateStatus,
       addNote,
+      movePatient,
+      setBedStatus,
+      setRoomStatus,
     }),
     [
       staff,
@@ -386,6 +441,9 @@ export function ErProvider({ children }: { children: ReactNode }) {
       ackAlert,
       updateStatus,
       addNote,
+      movePatient,
+      setBedStatus,
+      setRoomStatus,
     ],
   );
 

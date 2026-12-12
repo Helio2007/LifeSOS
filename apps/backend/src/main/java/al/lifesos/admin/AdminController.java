@@ -18,6 +18,7 @@ public class AdminController {
 		this.er = er;
 	}
 
+	/** Command Center overview only. Admin cannot move patients or change clinical status. */
 	@GetMapping("/overview")
 	public Map<String, Object> overview() {
 		return er.adminOverview();

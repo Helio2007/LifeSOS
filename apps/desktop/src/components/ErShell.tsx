@@ -20,6 +20,9 @@ export function ErShell() {
     rooms,
     lockDesk,
     updateStatus,
+    addNote,
+    movePatient,
+    setBedStatus,
     loggedInAt,
     selectedBedId,
     selectBed,
@@ -117,6 +120,15 @@ export function ErShell() {
           showIncoming={!doctor}
           onStatus={(emergencyId, status) => {
             void updateStatus(status, emergencyId);
+          }}
+          onMove={(emergencyId, bed) => {
+            void movePatient(emergencyId, bed.id);
+          }}
+          onBedStatus={(bed, status) => {
+            void setBedStatus(bed.id, status);
+          }}
+          onNote={(emergencyId, text) => {
+            void addNote(text, emergencyId);
           }}
         />
       ) : null}

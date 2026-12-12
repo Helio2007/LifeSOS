@@ -7,8 +7,35 @@ import type { ErRoomView } from "./rooms";
 export const USE_MOCK = !backendConfigured();
 
 export const api = {
-  updateStatus: mockApi.updateStatus.bind(mockApi),
-  addNote: mockApi.addNote.bind(mockApi),
+  async updateStatus(
+    id: string,
+    status: Emergency["status"],
+    actor: { staffId: string; name: string; token?: string },
+  ) {
+    if (actor.token && backendConfigured()) {
+      return httpApi.updateStatus(actor.token, id, status);
+    }
+    return mockApi.updateStatus(id, status, actor);
+  },
+  async addNote(
+    id: string,
+    text: string,
+    actor: { staffId: string; name: string; token?: string },
+  ) {
+    if (actor.token && backendConfigured()) {
+      return httpApi.addNote(actor.token, id, text);
+    }
+    return mockApi.addNote(id, text, actor);
+  },
+  async movePatient(token: string, emergencyId: string, toBedId: string) {
+    return httpApi.movePatient(token, emergencyId, toBedId);
+  },
+  async setBedStatus(token: string, bedId: string, status: string) {
+    return httpApi.setBedStatus(token, bedId, status);
+  },
+  async setRoomStatus(token: string, code: string, status: string) {
+    return httpApi.setRoomStatus(token, code, status);
+  },
   async verifyRfid(body: RfidVerifyRequest): Promise<RfidVerifyResponse> {
     if (!backendConfigured()) {
       return mockApi.verifyRfid({ ...body, client: "DESKTOP" });

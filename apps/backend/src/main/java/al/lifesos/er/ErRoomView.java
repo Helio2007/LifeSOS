@@ -6,6 +6,7 @@ public record ErRoomView(
 		String id,
 		String code,
 		String name,
+		String status,
 		StaffRef headDoctor,
 		List<StaffRef> doctors,
 		List<StaffRef> paramedics,

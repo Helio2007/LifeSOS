@@ -1,4 +1,4 @@
-export type BedStatus = "AVAILABLE" | "OCCUPIED" | "NEEDS_CLEANING";
+export type BedStatus = "AVAILABLE" | "OCCUPIED" | "NEEDS_CLEANING" | "OUT_OF_SERVICE";
 export type CaseStatus = "CREATED" | "EN_ROUTE" | "ARRIVED" | "IN_TREATMENT" | "COMPLETED";
 export type Priority = "CRITICAL" | "HIGH" | "MODERATE" | "LOW";
 export type FloorRole = "ADMIN" | "DOCTOR" | "HEAD_DOCTOR";
@@ -64,6 +64,9 @@ export interface LiveErFloorProps {
   onAssign?: (emergencyId: string, bed: FloorBed) => void;
   onClean?: (bed: FloorBed) => void;
   onStatus?: (emergencyId: string, status: CaseStatus) => void;
+  onMove?: (emergencyId: string, toBed: FloorBed) => void;
+  onBedStatus?: (bed: FloorBed, status: BedStatus) => void;
+  onNote?: (emergencyId: string, text: string) => void;
   selectedBedId?: string | null;
   onSelectBedId?: (id: string | null) => void;
   roomFilter?: string;

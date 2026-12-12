@@ -31,4 +31,6 @@ export interface RfidVerifyResponse {
   shiftStart?: string | null;
   shiftEnd?: string | null;
   photoUrl?: string | null;
+  /** Rooms this staff can see now. HEAD_DOCTOR gets every zone. */
+  myRooms?: string[];
 }

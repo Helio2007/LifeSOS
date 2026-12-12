@@ -46,6 +46,9 @@ export function LiveErFloor({
   onAssign,
   onClean,
   onStatus,
+  onMove,
+  onBedStatus,
+  onNote,
   selectedBedId: selectedBedIdProp,
   onSelectBedId,
   roomFilter,
@@ -85,7 +88,7 @@ export function LiveErFloor({
   }, []);
 
   const rooms = useMemo(() => {
-    const merged = mergeFloor(apiRooms);
+    const merged = mergeFloor(apiRooms, { onlyApiRooms: role === "DOCTOR" });
     return merged.map((room) => ({
       ...room,
       beds: room.beds.map((bed) => {
@@ -94,7 +97,7 @@ export function LiveErFloor({
         return { ...bed, ...extra };
       }),
     }));
-  }, [apiRooms, overlay]);
+  }, [apiRooms, overlay, role]);
   const roomsRef = useRef(rooms);
   roomsRef.current = rooms;
 
@@ -187,29 +190,51 @@ export function LiveErFloor({
 
   const onSelectBed = useCallback(
     (bed: FloorBed) => {
+      const current =
+        roomsRef.current.flatMap((room) => room.beds).find((item) => item.id === selectedBedId) ?? null;
+      if (
+        role === "HEAD_DOCTOR" &&
+        current?.status === "OCCUPIED" &&
+        current.emergencyId &&
+        bed.status === "AVAILABLE" &&
+        bed.id !== current.id
+      ) {
+        onMove?.(current.emergencyId, bed);
+        setSelectedBedId(bed.id);
+        return;
+      }
       setSelectedBedId(bed.id);
     },
-    [],
+    [onMove, role, selectedBedId],
   );
 
   const onDropCase = useCallback(
     (bed: FloorBed) => {
-      if (role !== "ADMIN" || bed.status !== "AVAILABLE" || !selectedIncoming) return;
-      setSelectedBedId(bed.id);
-      occupy(bed, selectedIncoming);
+      if (role !== "HEAD_DOCTOR" || bed.status !== "AVAILABLE") return;
+      if (selectedIncoming) {
+        setSelectedBedId(bed.id);
+        occupy(bed, selectedIncoming);
+        return;
+      }
+      const current =
+        roomsRef.current.flatMap((room) => room.beds).find((item) => item.id === selectedBedId) ?? null;
+      if (current?.status === "OCCUPIED" && current.emergencyId) {
+        onMove?.(current.emergencyId, bed);
+        setSelectedBedId(bed.id);
+      }
     },
-    [occupy, role, selectedIncoming],
+    [occupy, onMove, role, selectedBedId, selectedIncoming],
   );
 
   const confirmAssign = useCallback(() => {
-    if (role !== "ADMIN" || !selectedBed || selectedBed.status !== "AVAILABLE" || !selectedIncoming) {
+    if (role !== "HEAD_DOCTOR" || !selectedBed || selectedBed.status !== "AVAILABLE" || !selectedIncoming) {
       return;
     }
     occupy(selectedBed, selectedIncoming);
   }, [occupy, role, selectedBed, selectedIncoming]);
 
   const markClean = useCallback(() => {
-    if (role !== "ADMIN" || !selectedBed) return;
+    if (role !== "HEAD_DOCTOR" || !selectedBed) return;
     setOverlay((current) => ({
       ...current,
       [selectedBed.id]: {
@@ -223,11 +248,12 @@ export function LiveErFloor({
     }));
     pulse(selectedBed.id);
     onClean?.(selectedBed);
-  }, [onClean, pulse, role, selectedBed]);
+    onBedStatus?.(selectedBed, "AVAILABLE");
+  }, [onBedStatus, onClean, pulse, role, selectedBed]);
 
   const updateStatus = useCallback(
     (status: CaseStatus) => {
-      if ((role !== "DOCTOR" && role !== "HEAD_DOCTOR") || !selectedBed?.emergencyId) return;
+      if (role !== "HEAD_DOCTOR" || !selectedBed?.emergencyId) return;
       if (zoneCode && selectedBed.roomCode !== zoneCode) return;
       setLocalCases((current) => {
         const hit = allCases.find((item) => item.id === selectedBed.emergencyId);
@@ -312,11 +338,12 @@ export function LiveErFloor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demo]);
 
-  const assignMode = role === "ADMIN" && Boolean(selectedIncoming);
+  const moveArmed = role === "HEAD_DOCTOR" && selectedBed?.status === "OCCUPIED" && Boolean(selectedBed.emergencyId);
+  const assignMode = role === "HEAD_DOCTOR" && (Boolean(selectedIncoming) || moveArmed);
   const canTreat =
     (role === "DOCTOR" || role === "HEAD_DOCTOR") &&
     Boolean(selectedBed) &&
-    (!zoneCode || selectedBed?.roomCode === zoneCode);
+    (!zoneCode || role === "HEAD_DOCTOR" || selectedBed?.roomCode === zoneCode);
 
   return (
     <div className="ls-floor" data-theme={theme}>
@@ -391,11 +418,14 @@ export function LiveErFloor({
           floorCase={selectedCase}
           incoming={selectedIncoming}
           role={role}
-          assignArmed={assignMode}
+          assignArmed={Boolean(selectedIncoming) && role === "HEAD_DOCTOR"}
           canTreat={canTreat}
+          moveArmed={moveArmed}
           onConfirmAssign={confirmAssign}
           onClean={markClean}
           onStatus={updateStatus}
+          onBedStatus={(status) => selectedBed && onBedStatus?.(selectedBed, status)}
+          onNote={(text) => selectedBed?.emergencyId && onNote?.(selectedBed.emergencyId, text)}
           onClose={() => setSelectedBedId(null)}
         />
       </div>

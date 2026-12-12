@@ -1,5 +1,7 @@
 package al.lifesos.rfid;
 
+import java.util.List;
+
 public record RfidVerifyResponse(
 		String staffId,
 		String name,
@@ -12,5 +14,6 @@ public record RfidVerifyResponse(
 		String specialty,
 		String shiftStart,
 		String shiftEnd,
-		String photoUrl) {
+		String photoUrl,
+		List<String> myRooms) {
 }

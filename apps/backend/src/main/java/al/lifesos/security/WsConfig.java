@@ -14,14 +14,18 @@ import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBr
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
+import al.lifesos.er.ErAccess;
+
 @Configuration
 @EnableWebSocketMessageBroker
 public class WsConfig implements WebSocketMessageBrokerConfigurer {
 
 	private final JwtService jwt;
+	private final ErAccess access;
 
-	public WsConfig(JwtService jwt) {
+	public WsConfig(JwtService jwt, ErAccess access) {
 		this.jwt = jwt;
+		this.access = access;
 	}
 
 	@Override
@@ -57,7 +61,7 @@ public class WsConfig implements WebSocketMessageBrokerConfigurer {
 				if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
 					if (!(accessor.getUser() instanceof UsernamePasswordAuthenticationToken token)
 							|| !(token.getPrincipal() instanceof StaffPrincipal principal)
-							|| !WsDestinations.allowed(principal.role(), accessor.getDestination())) {
+							|| !access.canSubscribe(principal, accessor.getDestination())) {
 						throw new org.springframework.security.access.AccessDeniedException(
 								"This role cannot subscribe to " + accessor.getDestination());
 					}

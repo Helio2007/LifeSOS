@@ -226,6 +226,14 @@
   fill: #1a1204;
 }
 
+.ls-bed--out_of_service {
+  opacity: 0.45;
+}
+
+.ls-bed--out_of_service .ls-bed__fill {
+  stroke: var(--ls-muted);
+}
+
 .ls-bed--selected svg {
   filter: drop-shadow(0 0 10px rgba(122, 211, 255, 0.55));
 }
@@ -346,6 +354,33 @@
   margin-right: 0.3rem;
   border-radius: 2px;
   vertical-align: -1px;
+}
+
+.ls-note {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+
+.ls-note textarea {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: var(--ls-bg);
+  border: 1px solid var(--ls-line);
+  border-radius: var(--ls-radius-sm);
+  padding: 0.4rem 0.5rem;
+  resize: vertical;
+}
+
+.ls-note button {
+  font: inherit;
+  color: inherit;
+  background: var(--ls-bg);
+  border: 1px solid var(--ls-line);
+  border-radius: var(--ls-radius-sm);
+  padding: 0.4rem 0.7rem;
+  cursor: pointer;
 }
 
 .ls-actions {
@@ -583,6 +618,19 @@
   font-style: normal;
   color: var(--ls-muted);
   font-size: 0.78rem;
+}
+
+.ls-doc__head-badge {
+  margin: 0;
+  padding: 0.28rem 0.55rem;
+  border-radius: 999px;
+  background: #c9a227;
+  color: #1a1403;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: center;
 }
 
 .ls-doc__badge {

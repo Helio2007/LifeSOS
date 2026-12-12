@@ -21,6 +21,7 @@ export interface ErRoomView {
   id: string;
   code: string;
   name: string;
+  status?: string;
   headDoctor: StaffRef | null;
   doctors: StaffRef[];
   paramedics: StaffRef[];

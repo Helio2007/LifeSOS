@@ -3,7 +3,8 @@ import type { RfidVerifyResponse } from "@lifesos/contracts";
 export function staffHeadline(staff: RfidVerifyResponse): string {
   const doctor = staff.role === "PHYSICIAN" ? "Dr. " : "";
   const role = staff.displayRole ?? staff.role;
-  const room = staff.zoneCode ? `, ${staff.zoneCode}` : "";
+  const rooms = staff.myRooms?.length ? staff.myRooms.join(", ") : staff.zoneCode;
+  const room = rooms ? `, ${rooms}` : "";
   return `${doctor}${staff.name}, ${role}${room}`;
 }
 

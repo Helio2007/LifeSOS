@@ -52,6 +52,7 @@ class OfficialSchemaFlywayTest {
 				"beds",
 				"clinical_notes",
 				"emergencies",
+				"emergency_status_history",
 				"flyway_schema_history",
 				"hospital_zones",
 				"patients",
@@ -60,6 +61,7 @@ class OfficialSchemaFlywayTest {
 				"users",
 				"vital_signs",
 				"work_schedules",
+				"zone_shifts",
 				"zone_staff");
 
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Long.class)).isEqualTo(8L);
@@ -75,6 +77,10 @@ class OfficialSchemaFlywayTest {
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM treatments", Long.class)).isEqualTo(4L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs", Long.class)).isEqualTo(11L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM zone_staff", Long.class)).isEqualTo(6L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM zone_shifts", Long.class)).isEqualTo(3L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM emergency_status_history", Long.class)).isEqualTo(0L);
+		assertThat(jdbc.queryForObject(
+				"SELECT status FROM hospital_zones WHERE code = 'ER-A'", String.class)).isEqualTo("OPEN");
 		assertThat(jdbc.queryForObject(
 				"SELECT uid FROM rfid_cards WHERE user_id = '10000000-0000-0000-0000-000000000002' AND status = 'ACTIVE'",
 				String.class)).isEqualTo("0031363844");

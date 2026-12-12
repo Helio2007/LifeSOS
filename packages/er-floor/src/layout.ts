@@ -55,7 +55,10 @@ const ROOMS = [
   },
 ];
 
-export function mergeFloor(apiRooms: FloorRoomInput[]): FloorRoom[] {
+export function mergeFloor(
+  apiRooms: FloorRoomInput[],
+  options?: { onlyApiRooms?: boolean },
+): FloorRoom[] {
   const byNumber = new Map<string, FloorRoomInput["beds"][number] & { roomCode: string; roomName: string; roomId: string }>();
   for (const room of apiRooms) {
     for (const bed of room.beds) {
@@ -63,7 +66,11 @@ export function mergeFloor(apiRooms: FloorRoomInput[]): FloorRoom[] {
     }
   }
 
-  return ROOMS.map((spec) => {
+  const specs = options?.onlyApiRooms
+    ? ROOMS.filter((spec) => apiRooms.some((room) => room.code === spec.code))
+    : ROOMS;
+
+  return specs.map((spec) => {
     const api = apiRooms.find((room) => room.code === spec.code);
     const beds: FloorBed[] = spec.slots.map((slot) => {
       const hit = byNumber.get(slot.bedNumber);

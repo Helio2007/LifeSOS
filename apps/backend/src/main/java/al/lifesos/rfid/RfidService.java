@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import al.lifesos.er.ErAccess;
 import al.lifesos.security.JwtService;
 
 @Service
@@ -22,10 +23,12 @@ public class RfidService {
 
 	private final JdbcTemplate jdbc;
 	private final JwtService jwt;
+	private final ErAccess access;
 
-	public RfidService(JdbcTemplate jdbc, JwtService jwt) {
+	public RfidService(JdbcTemplate jdbc, JwtService jwt, ErAccess access) {
 		this.jdbc = jdbc;
 		this.jwt = jwt;
+		this.access = access;
 	}
 
 	public List<RfidDemoCard> demoCards() {
@@ -257,10 +260,11 @@ public class RfidService {
 		String last = String.valueOf(row.get("last_name"));
 		String name = first + " " + last;
 		String dbRole = String.valueOf(row.get("role"));
-		Map<String, Object> zone = lookupZone(userId, dbRole);
+		List<String> myRooms = access.myZoneCodes(userId, dbRole);
+		Map<String, Object> zone = lookupZone(userId, dbRole, myRooms);
 		String zoneCode = zone == null ? null : String.valueOf(zone.get("code"));
 		String zoneName = zone == null ? null : String.valueOf(zone.get("name"));
-		ZonedDateTime[] shift = demoShift();
+		ZonedDateTime[] shift = shiftWindow(userId);
 		return new RfidVerifyResponse(
 				userId.toString(),
 				name,
@@ -273,7 +277,8 @@ public class RfidService {
 				specialty(name, dbRole),
 				shift[0].toInstant().toString(),
 				shift[1].toInstant().toString(),
-				null);
+				null,
+				myRooms);
 	}
 
 	private static String specialty(String name, String dbRole) {
@@ -286,7 +291,28 @@ public class RfidService {
 		};
 	}
 
-	/** Fictional ER day/night windows. Doctors are not stored in work_schedules (paramedic-only). */
+	/** Prefer the active zone_shift window; fall back to the fictional day/night desk hours. */
+	private ZonedDateTime[] shiftWindow(UUID userId) {
+		List<Map<String, Object>> shifts = jdbc.queryForList(
+				"""
+						SELECT start_time, end_time
+						FROM zone_shifts
+						WHERE user_id = ? AND status = 'SCHEDULED'
+						  AND start_time <= now() AND now() < end_time
+						ORDER BY start_time
+						LIMIT 1
+						""",
+				userId);
+		if (!shifts.isEmpty()) {
+			return new ZonedDateTime[] {
+					zoned(shifts.get(0).get("start_time")),
+					zoned(shifts.get(0).get("end_time"))
+			};
+		}
+		return demoShift();
+	}
+
+	/** Fictional ER day/night windows when no zone_shift is active. */
 	private static ZonedDateTime[] demoShift() {
 		ZonedDateTime now = ZonedDateTime.now(ZoneId.of("Europe/Tirane"));
 		int hour = now.getHour();
@@ -308,11 +334,26 @@ public class RfidService {
 		};
 	}
 
-	private Map<String, Object> lookupZone(UUID userId, String dbRole) {
+	private Map<String, Object> lookupZone(UUID userId, String dbRole, List<String> myRooms) {
 		if ("HEAD_DOCTOR".equals(dbRole)) {
 			List<Map<String, Object>> zones = jdbc.queryForList(
 					"SELECT code, name FROM hospital_zones WHERE head_doctor_id = ? ORDER BY code", userId);
-			return zones.isEmpty() ? null : zones.get(0);
+			if (!zones.isEmpty()) {
+				return zones.get(0);
+			}
+		}
+		List<Map<String, Object>> onShift = jdbc.queryForList(
+				"""
+						SELECT z.code, z.name
+						FROM zone_shifts s
+						JOIN hospital_zones z ON z.id = s.zone_id
+						WHERE s.user_id = ? AND s.status = 'SCHEDULED'
+						  AND s.start_time <= now() AND now() < s.end_time
+						ORDER BY z.code
+						""",
+				userId);
+		if (!onShift.isEmpty()) {
+			return onShift.get(0);
 		}
 		List<Map<String, Object>> assigned = jdbc.queryForList(
 				"""
@@ -323,7 +364,25 @@ public class RfidService {
 						ORDER BY z.code
 						""",
 				userId);
-		return assigned.isEmpty() ? null : assigned.get(0);
+		if (!assigned.isEmpty()) {
+			return assigned.get(0);
+		}
+		if (myRooms != null && !myRooms.isEmpty()) {
+			List<Map<String, Object>> fallback = jdbc.queryForList(
+					"SELECT code, name FROM hospital_zones WHERE code = ?", myRooms.get(0));
+			return fallback.isEmpty() ? null : fallback.get(0);
+		}
+		return null;
+	}
+
+	private static ZonedDateTime zoned(Object value) {
+		ZoneId zone = ZoneId.of("Europe/Tirane");
+		return switch (value) {
+			case java.sql.Timestamp ts -> ts.toInstant().atZone(zone);
+			case OffsetDateTime odt -> odt.atZoneSameInstant(zone);
+			case Instant instant -> instant.atZone(zone);
+			default -> ZonedDateTime.now(zone);
+		};
 	}
 
 	private static String initials(String first, String last) {

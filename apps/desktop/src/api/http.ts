@@ -138,4 +138,47 @@ export const httpApi = {
   async sessionMe(token: string): Promise<RfidVerifyResponse> {
     return request<RfidVerifyResponse>("/api/er/me", { headers: auth(token) });
   },
+
+  async updateStatus(token: string, id: string, status: Emergency["status"]): Promise<Emergency> {
+    const row = await request<BackendCase>(`/api/er/emergencies/${id}/status`, {
+      method: "PATCH",
+      headers: auth(token),
+      body: JSON.stringify({ status }),
+    });
+    return toEmergency(row);
+  },
+
+  async addNote(token: string, id: string, text: string): Promise<Emergency> {
+    const row = await request<BackendCase>(`/api/er/emergencies/${id}/notes`, {
+      method: "POST",
+      headers: auth(token),
+      body: JSON.stringify({ text }),
+    });
+    return toEmergency(row);
+  },
+
+  async movePatient(token: string, emergencyId: string, toBedId: string): Promise<Emergency> {
+    const row = await request<BackendCase>("/api/er/moves", {
+      method: "POST",
+      headers: auth(token),
+      body: JSON.stringify({ emergencyId, toBedId }),
+    });
+    return toEmergency(row);
+  },
+
+  async setBedStatus(token: string, bedId: string, status: string): Promise<void> {
+    await request(`/api/er/beds/${bedId}`, {
+      method: "PATCH",
+      headers: auth(token),
+      body: JSON.stringify({ status }),
+    });
+  },
+
+  async setRoomStatus(token: string, code: string, status: string): Promise<void> {
+    await request(`/api/er/rooms/${code}`, {
+      method: "PATCH",
+      headers: auth(token),
+      body: JSON.stringify({ status }),
+    });
+  },
 };
