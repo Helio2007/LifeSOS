@@ -9,7 +9,7 @@ LifeSOS is a demonstrator for SMP “Hermann Gmeiner” Tiranë (Informatikë So
 | Layer | App | Tech |
 | --- | --- | --- |
 | Desktop ER terminal | `apps/desktop` | Electron + React |
-| Backend | `apps/backend` | Java + Spring Boot (REST, WebSocket, JWT/RBAC) |
+| Backend | `apps/backend` | Java + Spring Boot + Flyway + PostgreSQL |
 | Command Center | `apps/web` | React |
 | Paramedic | `apps/mobile` | React Native |
 | Shared contracts | `packages/contracts` | TypeScript + JSON Schema |
@@ -36,12 +36,24 @@ This first cut ships an **in-process mock** REST/WebSocket inside the desktop ap
 
 ```
 apps/desktop   Electron + React ER terminal (implemented)
-apps/backend   Spring Boot — placeholder
+apps/backend   Spring Boot + official PostgreSQL schema (Flyway)
 apps/web       React Command Center — placeholder
 apps/mobile    React Native paramedic app — placeholder
 packages/contracts   Shared MVP types
 docs/          API notes
 ```
+
+## Run PostgreSQL + backend locally
+
+From `apps/backend` (JDK 21 + Docker):
+
+```bash
+cd apps/backend
+docker compose up -d
+./mvnw spring-boot:run
+```
+
+That applies the Notion Databaza schema and seed data. Details, demo logins, and how files map to Notion: [`apps/backend/README.md`](apps/backend/README.md). REST/WebSocket/JWT are not implemented yet.
 
 ## Run the ER terminal locally
 

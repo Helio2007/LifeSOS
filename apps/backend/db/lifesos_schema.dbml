@@ -1,0 +1,272 @@
+// LifeSOS - Skema DBML (dbdiagram.io / ERD Editor)
+// Në PostgreSQL enum-et realizohen si VARCHAR + CHECK (shih lifesos_01_schema.sql)
+
+Project lifesos {
+  database_type: 'PostgreSQL'
+  Note: 'LifeSOS - Unified Emergency Response & Patient Flow Management System'
+}
+
+Enum user_role      { PARAMEDIC DOCTOR HEAD_DOCTOR ADMIN }
+Enum user_status    { ACTIVE INACTIVE }
+Enum ambulance_status { AVAILABLE BUSY OFFLINE }
+Enum bed_status     { AVAILABLE OCCUPIED NEEDS_CLEANING }
+Enum rfid_status    { ACTIVE INACTIVE REVOKED }
+Enum schedule_status { SCHEDULED CANCELLED }
+Enum emergency_status { CREATED EN_ROUTE ARRIVED IN_TREATMENT COMPLETED }
+Enum emergency_priority { CRITICAL HIGH MODERATE LOW }
+Enum gender_type    { MALE FEMALE OTHER UNKNOWN }
+Enum note_type      { SYMPTOMS TRANSPORT DOCTOR OTHER }
+Enum treatment_type { PROCEDURE MEDICATION INTERVENTION OBSERVATION OTHER }
+Enum treatment_location { AMBULANCE EMERGENCY_ROOM }
+Enum auth_method    { PASSWORD FACE_ID PASSWORD_FACE_ID RFID RFID_FACE_ID SYSTEM }
+Enum audit_action   {
+  LOGIN LOGIN_FAILED LOGOUT RFID_SCAN FACE_ID_VERIFY CREATE UPDATE STATUS_CHANGE
+  DOCTOR_ASSIGNED BED_ASSIGNED BED_RELEASED AI_VERIFIED ACCESS_DENIED
+}
+
+Table users {
+  id uuid [pk, default: `gen_random_uuid()`]
+  username varchar(50) [not null, unique]
+  email varchar(150) [not null, note: 'unique (lower(email))']
+  password_hash varchar(255) [not null, note: 'BCrypt/Argon2']
+  first_name varchar(80) [not null]
+  last_name varchar(80) [not null]
+  phone varchar(30)
+  license_number varchar(50) [note: 'unique kur nuk është NULL']
+  role user_role [not null]
+  status user_status [not null, default: 'ACTIVE']
+  face_id_required boolean [note: 'GENERATED: role IN (PARAMEDIC, HEAD_DOCTOR)']
+  face_id_enrolled boolean [not null, default: false]
+  face_id_public_key text [note: 'Vetëm çelës publik, jo template biometrik']
+  face_id_device_id varchar(150)
+  face_id_enrolled_at timestamptz
+  failed_login_attempts smallint [not null, default: 0]
+  locked_until timestamptz
+  last_login_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  version bigint [not null, default: 0]
+
+  indexes {
+    (role, status) [name: 'idx_users_role_status']
+  }
+}
+
+Table ambulances {
+  id uuid [pk, default: `gen_random_uuid()`]
+  vehicle_code varchar(20) [not null, unique]
+  plate_number varchar(20) [not null, unique]
+  model varchar(100)
+  status ambulance_status [not null, default: 'OFFLINE']
+  latitude numeric(9,6)
+  longitude numeric(9,6)
+  last_location_update timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  version bigint [not null, default: 0]
+
+  indexes {
+    status [name: 'idx_ambulances_status']
+  }
+}
+
+Table hospital_zones {
+  id uuid [pk, default: `gen_random_uuid()`]
+  code varchar(20) [not null, unique]
+  name varchar(100) [not null]
+  head_doctor_id uuid [ref: > users.id, note: 'Duhet të ketë rolin HEAD_DOCTOR (trigger)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table beds {
+  id uuid [pk, default: `gen_random_uuid()`]
+  zone_id uuid [not null, ref: > hospital_zones.id]
+  bed_number varchar(20) [not null]
+  status bed_status [not null, default: 'AVAILABLE']
+  status_changed_at timestamptz [not null, default: `now()`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  version bigint [not null, default: 0]
+
+  indexes {
+    (zone_id, bed_number) [unique, name: 'uq_beds_zone_number']
+    (zone_id, status) [name: 'idx_beds_zone_status']
+  }
+}
+
+Table work_schedules {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > users.id, note: 'Vetëm PARAMEDIC']
+  ambulance_id uuid [not null, ref: > ambulances.id]
+  start_time timestamptz [not null]
+  end_time timestamptz [not null]
+  status schedule_status [not null, default: 'SCHEDULED']
+  created_by uuid [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (user_id, start_time, end_time) [name: 'idx_ws_user_time']
+    (ambulance_id, start_time, end_time) [name: 'idx_ws_ambulance_time']
+  }
+  Note: 'EXCLUDE USING gist: i njëjti paramedik nuk ka turne që mbivendosen. CHECK end_time > start_time.'
+}
+
+Table rfid_cards {
+  id uuid [pk, default: `gen_random_uuid()`]
+  uid varchar(64) [not null, unique, note: 'HEX uppercase']
+  user_id uuid [not null, ref: > users.id]
+  status rfid_status [not null, default: 'ACTIVE']
+  issued_at timestamptz [not null, default: `now()`]
+  expires_at timestamptz
+  revoked_at timestamptz
+  last_used_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    user_id [name: 'idx_rfid_user']
+  }
+  Note: 'Unique i pjesshëm: një kartë ACTIVE për përdorues'
+}
+
+Table patients {
+  id uuid [pk, default: `gen_random_uuid()`]
+  is_unidentified boolean [not null, default: false]
+  temp_identifier varchar(40) [unique, note: 'p.sh. UNK-20261117-0001']
+  national_id varchar(20) [unique]
+  first_name varchar(80) [note: 'NULL për pacientë të paidentifikuar']
+  last_name varchar(80)
+  date_of_birth date
+  estimated_age smallint
+  gender gender_type [not null, default: 'UNKNOWN']
+  blood_type varchar(10) [not null, default: 'UNKNOWN']
+  allergies text
+  medical_notes text
+  emergency_contact_name varchar(120)
+  emergency_contact_phone varchar(30)
+  identified_at timestamptz
+  identified_by uuid [ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  version bigint [not null, default: 0]
+
+  indexes {
+    (last_name, first_name) [name: 'idx_patients_name']
+  }
+}
+
+Table emergencies {
+  id uuid [pk, default: `gen_random_uuid()`]
+  case_number varchar(20) [not null, unique, note: 'EM-YYYY-NNNNNN nga sekuenca']
+  patient_id uuid [not null, ref: > patients.id]
+  ambulance_id uuid [not null, ref: > ambulances.id]
+  created_by_paramedic_id uuid [not null, ref: > users.id]
+  assigned_doctor_id uuid [ref: > users.id]
+  assigned_bed_id uuid [ref: > beds.id]
+  status emergency_status [not null, default: 'CREATED']
+  priority emergency_priority [not null]
+  chief_complaint text
+  incident_address varchar(255)
+  incident_latitude numeric(9,6)
+  incident_longitude numeric(9,6)
+  estimated_arrival_at timestamptz [note: 'ETA']
+  created_at timestamptz [not null, default: `now()`]
+  en_route_at timestamptz
+  arrived_at timestamptz
+  treatment_started_at timestamptz
+  completed_at timestamptz
+  updated_at timestamptz [not null, default: `now()`]
+  version bigint [not null, default: 0]
+
+  indexes {
+    (status, priority, created_at) [name: 'idx_em_status_priority']
+    patient_id
+    ambulance_id
+    assigned_doctor_id
+    assigned_bed_id
+    created_at
+  }
+  Note: 'Unique të pjesshëm: 1 rast aktiv për pacient; 1 rast aktiv për shtrat; 1 rast në ardhje për ambulancë'
+}
+
+Table vital_signs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  emergency_id uuid [not null, ref: > emergencies.id]
+  recorded_by uuid [not null, ref: > users.id]
+  recorded_at timestamptz [not null, default: `now()`]
+  heart_rate smallint
+  systolic_bp smallint
+  diastolic_bp smallint
+  temperature_c numeric(4,1)
+  spo2 smallint
+  respiratory_rate smallint
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (emergency_id, recorded_at) [name: 'idx_vs_emergency_time']
+  }
+}
+
+Table clinical_notes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  emergency_id uuid [not null, ref: > emergencies.id]
+  author_id uuid [not null, ref: > users.id]
+  note_type note_type [not null, default: 'SYMPTOMS']
+  raw_content text [not null]
+  ai_structured_data jsonb [note: 'Propozimi i AI; NULL nëse AI nuk u përdor']
+  ai_model varchar(80)
+  ai_processed_at timestamptz
+  verified_data jsonb [note: 'Versioni final i konfirmuar nga njeriu']
+  is_verified boolean [not null, default: false]
+  verified_by uuid [ref: > users.id]
+  verified_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (emergency_id, created_at) [name: 'idx_cn_emergency_time']
+  }
+}
+
+Table treatments {
+  id uuid [pk, default: `gen_random_uuid()`]
+  emergency_id uuid [not null, ref: > emergencies.id]
+  performed_by uuid [not null, ref: > users.id]
+  treatment_type treatment_type [not null]
+  name varchar(150) [not null]
+  description text
+  dosage varchar(60)
+  route varchar(40)
+  location treatment_location [not null, default: 'EMERGENCY_ROOM']
+  performed_at timestamptz [not null, default: `now()`]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (emergency_id, performed_at) [name: 'idx_tr_emergency_time']
+  }
+}
+
+Table audit_logs {
+  id bigint [pk, increment]
+  performed_at timestamptz [not null, default: `now()`]
+  performed_by uuid [ref: > users.id, note: 'NULL për RFID të panjohur / sistem']
+  auth_method auth_method [not null, default: 'SYSTEM']
+  action audit_action [not null]
+  entity_type varchar(40) [not null]
+  entity_id uuid
+  emergency_id uuid [ref: > emergencies.id]
+  old_value jsonb
+  new_value jsonb
+  success boolean [not null, default: true]
+  ip_address inet
+  device_info varchar(200)
+  details text
+
+  indexes {
+    (entity_type, entity_id, performed_at) [name: 'idx_al_entity']
+    (performed_by, performed_at) [name: 'idx_al_user']
+    (emergency_id, performed_at) [name: 'idx_al_emergency']
+  }
+  Note: 'Append-only: UPDATE/DELETE bllokohen me trigger'
+}
