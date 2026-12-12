@@ -1,4 +1,4 @@
-export type BedStatus = "AVAILABLE" | "OCCUPIED" | "NEEDS_CLEANING" | "OUT_OF_SERVICE";
+export type BedStatus = "AVAILABLE" | "RESERVED" | "OCCUPIED" | "NEEDS_CLEANING" | "OUT_OF_SERVICE";
 export type CaseStatus = "CREATED" | "EN_ROUTE" | "ARRIVED" | "IN_TREATMENT" | "COMPLETED";
 export type Priority = "CRITICAL" | "HIGH" | "MODERATE" | "LOW";
 export type FloorRole = "ADMIN" | "DOCTOR" | "HEAD_DOCTOR";
@@ -23,6 +23,11 @@ export interface FloorCase {
   assignedDoctorId?: string | null;
   zoneCode?: string | null;
   bedNumber?: string | null;
+  bedStatus?: string | null;
+  etaMinutes?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  noBedAssigned?: boolean;
   patient: { id?: string; fullName: string; age?: number; sex?: string };
   symptoms?: string[];
   vitals?: FloorVitals | null;
@@ -62,6 +67,7 @@ export interface LiveErFloorProps {
   role: FloorRole;
   zoneCode?: string | null;
   onAssign?: (emergencyId: string, bed: FloorBed) => void;
+  onArrived?: (emergencyId: string) => void;
   onClean?: (bed: FloorBed) => void;
   onStatus?: (emergencyId: string, status: CaseStatus) => void;
   onMove?: (emergencyId: string, toBed: FloorBed) => void;
@@ -73,6 +79,11 @@ export interface LiveErFloorProps {
   onRoomFilter?: (code: string) => void;
   mineBedIds?: string[];
   showIncoming?: boolean;
+  ambulances?: import("./LiveMap").AmbulanceMarker[];
+  hospitalLat?: number;
+  hospitalLng?: number;
+  toast?: string | null;
+  reconnecting?: boolean;
 }
 
 export interface FloorRoomInput {

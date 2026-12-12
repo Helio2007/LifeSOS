@@ -50,6 +50,11 @@ export interface Emergency {
   bedNumber?: string | null;
   assignedDoctor?: string | null;
   assignedDoctorId?: string | null;
+  bedStatus?: string | null;
+  etaMinutes?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  noBedAssigned?: boolean;
 }
 
 export function isEmergencyStatus(value: string): value is EmergencyStatus {

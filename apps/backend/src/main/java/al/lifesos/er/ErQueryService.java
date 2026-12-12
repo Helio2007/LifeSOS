@@ -209,7 +209,8 @@ public class ErQueryService {
 		return """
 				SELECT e.id, e.case_number, e.status, e.priority, e.created_at, e.updated_at,
 				       e.estimated_arrival_at, e.chief_complaint,
-				       z.code AS zone_code, b.bed_number, a.vehicle_code,
+				       z.code AS zone_code, b.bed_number, b.status AS bed_status, a.vehicle_code,
+				       a.latitude, a.longitude,
 				       p.id AS patient_id, p.first_name, p.last_name, p.is_unidentified,
 				       p.temp_identifier, p.date_of_birth, p.estimated_age, p.gender,
 				       e.assigned_doctor_id,
@@ -236,10 +237,14 @@ public class ErQueryService {
 					string(row.get("temp_identifier")));
 			int age = ageOf(row.get("date_of_birth"), row.get("estimated_age"));
 			String priority = string(row.get("priority"));
+			String caseStatus = string(row.get("status"));
+			String bedStatus = string(row.get("bed_status"));
+			boolean inbound = "CREATED".equals(caseStatus) || "EN_ROUTE".equals(caseStatus)
+					|| "ARRIVED".equals(caseStatus);
 			out.add(new ErCaseView(
 					id.toString(),
 					string(row.get("case_number")),
-					string(row.get("status")),
+					caseStatus,
 					priority,
 					iso(row.get("created_at")),
 					iso(row.get("updated_at")),
@@ -253,7 +258,11 @@ public class ErQueryService {
 					new PatientView(string(row.get("patient_id")), fullName, age, sex(string(row.get("gender")))),
 					symptoms(id, string(row.get("chief_complaint"))),
 					latestVitals(id),
-					notes(id)));
+					notes(id),
+					bedStatus,
+					number(row.get("latitude")),
+					number(row.get("longitude")),
+					inbound && row.get("bed_number") == null));
 		}
 		return out;
 	}
@@ -390,6 +399,10 @@ public class ErQueryService {
 
 	private static String string(Object value) {
 		return value == null ? null : String.valueOf(value);
+	}
+
+	private static Double number(Object value) {
+		return value instanceof Number n ? n.doubleValue() : null;
 	}
 
 	private static String iso(Object value) {

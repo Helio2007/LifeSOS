@@ -71,4 +71,7 @@ export const api = {
     }
     return httpApi.sessionMe(token);
   },
+  listAmbulances: httpApi.listAmbulances,
+  reserve: httpApi.reserve,
+  arrive: httpApi.arrive,
 };

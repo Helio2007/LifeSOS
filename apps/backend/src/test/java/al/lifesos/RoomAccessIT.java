@@ -120,7 +120,7 @@ class RoomAccessIT {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"emergencyId\":\"" + BESNIK + "\",\"toBedId\":\"" + B02 + "\"}"))
 				.andExpect(status().isConflict())
-				.andExpect(jsonPath("$.error").value("BED_NOT_FREE"));
+				.andExpect(jsonPath("$.error").value("BED_OCCUPIED"));
 		mvc.perform(post("/api/er/moves")
 				.header("Authorization", "Bearer " + token)
 				.contentType(MediaType.APPLICATION_JSON)

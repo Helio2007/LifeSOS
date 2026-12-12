@@ -15,6 +15,9 @@ export {
   type EmergencyCreatedEvent,
   type EmergencyUpdatedEvent,
   type BedUpdatedEvent,
+  type AmbulanceLocationEvent,
+  type IncomingAssignedEvent,
+  type AnnouncementEvent,
   type LifeSosWsEvent,
 } from "./websocket";
 

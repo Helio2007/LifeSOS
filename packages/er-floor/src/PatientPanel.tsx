@@ -42,6 +42,7 @@ export function PatientPanel({
 }) {
   const [note, setNote] = useState("");
   const head = role === "HEAD_DOCTOR";
+  const admin = role === "ADMIN";
   const doctor = role === "DOCTOR" || head;
   const patient = floorCase?.patient.fullName ?? bed?.patientName;
   const upcoming = nextStatus(floorCase?.status);
@@ -131,7 +132,7 @@ export function PatientPanel({
                 Confirm assign {incoming.patient.fullName.split(" ")[0]} → {bed.bedNumber}
               </button>
             ) : null}
-            {head && bed.status === "NEEDS_CLEANING" ? (
+            {(head || admin) && bed.status === "NEEDS_CLEANING" ? (
               <button type="button" onClick={onClean}>
                 Mark cleaned
               </button>

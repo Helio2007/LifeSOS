@@ -38,13 +38,15 @@ public class SecurityConfig {
 								"/api/rfid/bind-targets")
 						.permitAll()
 						.requestMatchers("/ws/**").permitAll()
-						.requestMatchers(HttpMethod.POST, "/api/er/moves", "/api/er/shifts")
+						.requestMatchers(HttpMethod.POST, "/api/er/moves", "/api/er/shifts", "/api/er/reserves")
 						.hasRole("HEAD_DOCTOR")
 						.requestMatchers(HttpMethod.PATCH, "/api/er/emergencies/*/status",
 								"/api/er/rooms/*", "/api/er/beds/*")
 						.hasRole("HEAD_DOCTOR")
 						.requestMatchers("/api/er/**").hasAnyRole("DOCTOR", "HEAD_DOCTOR")
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
+						.requestMatchers("/api/demo/**").hasRole("ADMIN")
+						.requestMatchers(HttpMethod.POST, "/api/ambulances/*/location").hasRole("PARAMEDIC")
 						.requestMatchers("/api/mobile/**").hasRole("PARAMEDIC")
 						.anyRequest().authenticated())
 				.exceptionHandling(ex -> ex

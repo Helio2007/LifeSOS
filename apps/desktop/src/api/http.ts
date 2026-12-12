@@ -42,6 +42,11 @@ interface BackendCase {
   ambulanceId?: string;
   critical?: boolean;
   priority?: Emergency["priority"];
+  bedStatus?: string | null;
+  etaMinutes?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  noBedAssigned?: boolean;
   patient: Emergency["patient"];
   symptoms: string[];
   vitals: Emergency["vitals"];
@@ -100,6 +105,11 @@ function toEmergency(row: BackendCase): Emergency {
     bedNumber: row.bedNumber,
     assignedDoctor: row.assignedDoctor,
     assignedDoctorId: row.assignedDoctorId,
+    bedStatus: row.bedStatus,
+    etaMinutes: row.etaMinutes,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    noBedAssigned: row.noBedAssigned,
   };
 }
 
@@ -180,5 +190,26 @@ export const httpApi = {
       headers: auth(token),
       body: JSON.stringify({ status }),
     });
+  },
+
+  async listAmbulances(token: string): Promise<Record<string, unknown>[]> {
+    return request(`/api/er/ambulances`, { headers: auth(token) });
+  },
+
+  async reserve(token: string, emergencyId: string, toBedId: string): Promise<Emergency> {
+    const row = await request<BackendCase>("/api/er/reserves", {
+      method: "POST",
+      headers: auth(token),
+      body: JSON.stringify({ emergencyId, toBedId }),
+    });
+    return toEmergency(row);
+  },
+
+  async arrive(token: string, emergencyId: string): Promise<Emergency> {
+    const row = await request<BackendCase>(`/api/er/emergencies/${emergencyId}/arrived`, {
+      method: "POST",
+      headers: auth(token),
+    });
+    return toEmergency(row);
   },
 };

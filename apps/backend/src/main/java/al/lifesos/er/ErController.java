@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import al.lifesos.api.ApiException;
+import al.lifesos.fleet.AmbulanceGpsService;
 import al.lifesos.rfid.RfidService;
 import al.lifesos.rfid.RfidVerifyResponse;
 import al.lifesos.security.StaffPrincipal;
@@ -26,12 +27,19 @@ public class ErController {
 	private final ErCommandService commands;
 	private final ErAccess access;
 	private final RfidService rfid;
+	private final AmbulanceGpsService gps;
 
-	public ErController(ErQueryService er, ErCommandService commands, ErAccess access, RfidService rfid) {
+	public ErController(
+			ErQueryService er,
+			ErCommandService commands,
+			ErAccess access,
+			RfidService rfid,
+			AmbulanceGpsService gps) {
 		this.er = er;
 		this.commands = commands;
 		this.access = access;
 		this.rfid = rfid;
+		this.gps = gps;
 	}
 
 	@GetMapping("/me")
@@ -86,6 +94,25 @@ public class ErController {
 	public ErCaseView addTreatment(
 			@PathVariable UUID id, @RequestBody TreatmentRequest body, Authentication authentication) {
 		return commands.addTreatment(principal(authentication), id, body);
+	}
+
+	@GetMapping("/ambulances")
+	public List<Map<String, Object>> ambulances() {
+		return gps.fleet();
+	}
+
+	@PostMapping("/reserves")
+	public ErCaseView reserve(@RequestBody MoveRequest body, Authentication authentication) {
+		if (body == null || body.emergencyId() == null || body.toBedId() == null) {
+			throw ApiException.badRequest("emergencyId and toBedId are required");
+		}
+		return commands.reserve(principal(authentication), parseUuid(body.emergencyId(), "emergencyId"),
+				parseUuid(body.toBedId(), "toBedId"));
+	}
+
+	@PostMapping("/emergencies/{id}/arrived")
+	public ErCaseView arrived(@PathVariable UUID id, Authentication authentication) {
+		return commands.arrive(principal(authentication), id);
 	}
 
 	@PostMapping("/moves")
