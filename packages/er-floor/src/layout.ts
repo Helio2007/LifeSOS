@@ -55,6 +55,10 @@ const ROOMS = [
   },
 ];
 
+export function isPersistedBed(bed: { id: string }): boolean {
+  return Boolean(bed.id) && !bed.id.startsWith("layout:");
+}
+
 export function mergeFloor(
   apiRooms: FloorRoomInput[],
   options?: { onlyApiRooms?: boolean },

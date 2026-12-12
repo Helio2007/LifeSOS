@@ -14,6 +14,7 @@ export function FloorMap({
   mineBedIds = [],
   onSelect,
   onDropCase,
+  onDragEnd,
 }: {
   rooms: FloorRoom[];
   selectedId: string | null;
@@ -23,6 +24,7 @@ export function FloorMap({
   mineBedIds?: string[];
   onSelect: (bed: FloorBed) => void;
   onDropCase: (bed: FloorBed) => void;
+  onDragEnd?: () => void;
 }) {
   const [hover, setHover] = useState<FloorBed | null>(null);
   const beds = rooms.flatMap((room) => room.beds);
@@ -52,6 +54,7 @@ export function FloorMap({
             mine={mineBedIds.includes(bed.id) || mineBedIds.includes(bed.bedNumber)}
             onSelect={onSelect}
             onDropCase={onDropCase}
+            onDragEnd={onDragEnd}
             onHover={setHover}
           />
         ))}

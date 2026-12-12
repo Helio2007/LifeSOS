@@ -28,7 +28,7 @@ export interface FloorCase {
   latitude?: number | null;
   longitude?: number | null;
   noBedAssigned?: boolean;
-  patient: { id?: string; fullName: string; age?: number; sex?: string };
+  patient?: { id?: string; fullName?: string | null; age?: number; sex?: string } | null;
   symptoms?: string[];
   vitals?: FloorVitals | null;
 }
@@ -70,11 +70,13 @@ export interface LiveErFloorProps {
   onArrived?: (emergencyId: string) => void;
   onClean?: (bed: FloorBed) => void;
   onStatus?: (emergencyId: string, status: CaseStatus) => void;
-  onMove?: (emergencyId: string, toBed: FloorBed) => void;
+  onMove?: (emergencyId: string, toBed: FloorBed) => void | Promise<void>;
   onBedStatus?: (bed: FloorBed, status: BedStatus) => void;
   onNote?: (emergencyId: string, text: string) => void;
   selectedBedId?: string | null;
   onSelectBedId?: (id: string | null) => void;
+  selectedEmergencyId?: string | null;
+  onSelectEmergencyId?: (id: string | null) => void;
   roomFilter?: string;
   onRoomFilter?: (code: string) => void;
   mineBedIds?: string[];

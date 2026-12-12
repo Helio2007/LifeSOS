@@ -16,7 +16,8 @@
     "desktop:typecheck": "npm run typecheck -w @lifesos/desktop",
     "web": "npm run dev -w @lifesos/web",
     "web:build": "npm run build -w @lifesos/web",
-    "web:typecheck": "npm run typecheck -w @lifesos/web"
+    "web:typecheck": "npm run typecheck -w @lifesos/web",
+    "test": "npm run test -w @lifesos/er-floor"
   },
   "engines": {
     "node": ">=20"

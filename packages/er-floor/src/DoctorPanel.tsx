@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FloorCase } from "./types";
 import { initialsOf, priorityTone } from "./types";
+import { patientNameOf } from "./names";
 
 export interface DoctorIdentity {
   staffId: string;
@@ -127,7 +128,7 @@ export function DoctorPanel({
                   onClick={() => onSelectPatient(item)}
                 >
                   <strong>
-                    {item.bedNumber ?? "—"} · {item.patient.fullName}
+                    {item.bedNumber ?? "—"} · {patientNameOf(item) || "Incoming patient"}
                   </strong>
                   <span>
                     {item.priority} · {String(item.status).replaceAll("_", " ")}

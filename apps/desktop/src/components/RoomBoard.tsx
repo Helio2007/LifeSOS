@@ -58,7 +58,7 @@ export function RoomBoard({
               {room.patients.map((item) => (
                 <li key={item.id}>
                   <button type="button" onClick={() => onSelectCase(item.id)}>
-                    <strong>{item.patient.fullName}</strong>
+                    <strong>{item.patient?.fullName ?? "Unknown patient"}</strong>
                     <span>
                       {item.status.replaceAll("_", " ")}
                       {item.bedNumber ? ` · ${item.bedNumber}` : ""}

@@ -13,8 +13,28 @@ export type {
   Priority,
 } from "./types";
 export { floorRoleOf, initialsOf, priorityTone } from "./types";
-export { FLOOR_H, FLOOR_W, mergeFloor } from "./layout";
+export { FLOOR_H, FLOOR_W, isPersistedBed, mergeFloor } from "./layout";
 export { LiveErFloor, toFloorCases, toFloorRooms } from "./LiveErFloor";
+export { FloorErrorBoundary } from "./FloorErrorBoundary";
+export { patientNameOf } from "./names";
+export {
+  applyArrival,
+  applyBedEvent,
+  beginDrag,
+  commitMove,
+  emptySnapshot,
+  endDrag,
+  followSelection,
+  indexBeds,
+  indexCases,
+  mergeById,
+  panelCase,
+  rejectMove,
+  selectBed,
+  selectEmergency,
+  type BedEventPayload,
+  type FloorSnapshot,
+} from "./floorStore";
 export {
   DoctorPanel,
   demoShiftWindow,

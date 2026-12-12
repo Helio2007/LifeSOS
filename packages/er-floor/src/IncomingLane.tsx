@@ -1,6 +1,8 @@
 import type { FloorBed, FloorCase } from "./types";
 import { priorityTone } from "./types";
 import { LiveMap, type AmbulanceMarker } from "./LiveMap";
+import { patientNameOf } from "./names";
+import { FloorErrorBoundary } from "./FloorErrorBoundary";
 
 function etaLabel(item: FloorCase): string {
   if (item.etaMinutes != null) return `ETA ${item.etaMinutes} min`;
@@ -72,7 +74,7 @@ export function IncomingLane({
                   onSelect(item);
                 }}
               >
-                <strong>{item.patient.fullName}</strong>
+                <strong>{patientNameOf(item) || item.caseNumber || "Incoming patient"}</strong>
                 <em>
                   {item.priority} · {String(item.status).replaceAll("_", " ")}
                 </em>
@@ -84,12 +86,14 @@ export function IncomingLane({
                 {item.noBedAssigned ? <em className="ls-warn">No bed assigned</em> : null}
               </button>
               {amb ? (
-                <LiveMap
-                  compact
-                  hospitalLat={hospitalLat}
-                  hospitalLng={hospitalLng}
-                  ambulances={[amb]}
-                />
+                <FloorErrorBoundary name="incoming-map">
+                  <LiveMap
+                    compact
+                    hospitalLat={hospitalLat}
+                    hospitalLng={hospitalLng}
+                    ambulances={amb ? [amb] : []}
+                  />
+                </FloorErrorBoundary>
               ) : null}
               {canAssign && freeBeds.length > 0 ? (
                 <label className="ls-incoming__assign">

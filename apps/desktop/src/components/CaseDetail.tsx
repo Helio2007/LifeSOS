@@ -52,9 +52,10 @@ export function CaseDetail({ emergency }: { emergency: Emergency }) {
       <header className="case__head">
         <div>
           <p className="eyebrow">{emergency.id}</p>
-          <h2>{patient.fullName}</h2>
+          <h2>{patient?.fullName ?? "Unknown patient"}</h2>
           <p className="lede">
-            {patient.age} years · {patient.sex}
+            {patient?.age != null ? `${patient.age} years` : ""}
+            {patient?.sex ? ` · ${patient.sex}` : ""}
             {emergency.ambulanceId ? ` · ${emergency.ambulanceId}` : ""}
             {emergency.critical ? " · critical" : ""}
           </p>

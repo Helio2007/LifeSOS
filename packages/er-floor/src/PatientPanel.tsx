@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { BedStatus, CaseStatus, FloorBed, FloorCase, FloorRole } from "./types";
 import { initialsOf } from "./types";
+import { patientNameOf } from "./names";
 
 const STATUSES: CaseStatus[] = ["CREATED", "EN_ROUTE", "ARRIVED", "IN_TREATMENT", "COMPLETED"];
 const BED_STATUSES: BedStatus[] = ["AVAILABLE", "NEEDS_CLEANING", "OUT_OF_SERVICE"];
@@ -25,6 +26,7 @@ export function PatientPanel({
   onBedStatus,
   onNote,
   onClose,
+  notice,
 }: {
   bed: FloorBed | null;
   floorCase: FloorCase | null;
@@ -39,12 +41,14 @@ export function PatientPanel({
   onBedStatus?: (status: BedStatus) => void;
   onNote?: (text: string) => void;
   onClose: () => void;
+  notice?: string | null;
 }) {
   const [note, setNote] = useState("");
   const head = role === "HEAD_DOCTOR";
   const admin = role === "ADMIN";
   const doctor = role === "DOCTOR" || head;
-  const patient = floorCase?.patient.fullName ?? bed?.patientName;
+  const patient = patientNameOf(floorCase) || bed?.patientName || "";
+  const incomingName = patientNameOf(incoming);
   const upcoming = nextStatus(floorCase?.status);
 
   const submitNote = (event: FormEvent) => {
@@ -58,19 +62,40 @@ export function PatientPanel({
   return (
     <aside className="ls-panel" aria-label="Patient summary">
       <h3>Bed detail</h3>
-      {!bed ? (
+      {notice ? <p className="ls-toast">{notice}</p> : null}
+      {!bed && !incoming ? (
         <p className="ls-empty">
           {head
             ? "Select a patient, then click a free bed to move them."
             : "Select a bed in your room."}
         </p>
-      ) : (
+      ) : !bed && incoming ? (
+        <>
+          <p className="ls-legend" style={{ marginBottom: 0 }}>
+            Incoming
+          </p>
+          <h2 style={{ margin: "0.2rem 0 0.4rem", fontSize: "1.35rem" }}>
+            {incomingName || "Incoming patient"}
+          </h2>
+          <p className="ls-empty">
+            {String(incoming.priority ?? "").replaceAll("_", " ")}
+            {incoming.status ? ` · ${String(incoming.status).replaceAll("_", " ")}` : ""}
+            {incoming.ambulanceId ? ` · ${incoming.ambulanceId}` : ""}
+          </p>
+          <p className="ls-empty">No bed assigned yet. Choose a free bed to reserve it.</p>
+          <div className="ls-actions">
+            <button type="button" onClick={onClose}>
+              Close
+            </button>
+          </div>
+        </>
+      ) : bed ? (
         <>
           <p className="ls-legend" style={{ marginBottom: 0 }}>
             {bed.roomCode} · {bed.bedNumber}
           </p>
           <h2 style={{ margin: "0.2rem 0 0.4rem", fontSize: "1.35rem" }}>
-            {patient ?? "Empty bed"}
+            {patient || "Empty bed"}
           </h2>
           <p className="ls-empty">
             {String(bed.status).replaceAll("_", " ")}
@@ -80,8 +105,8 @@ export function PatientPanel({
           {patient ? (
             <p>
               {initialsOf(patient)}
-              {floorCase?.patient.age != null ? ` · ${floorCase.patient.age}y` : ""}
-              {floorCase?.patient.sex ? ` · ${floorCase.patient.sex}` : ""}
+              {floorCase?.patient?.age != null ? ` · ${floorCase.patient.age}y` : ""}
+              {floorCase?.patient?.sex ? ` · ${floorCase.patient.sex}` : ""}
             </p>
           ) : null}
 
@@ -129,7 +154,7 @@ export function PatientPanel({
           <div className="ls-actions">
             {head && assignArmed && bed.status === "AVAILABLE" && incoming ? (
               <button type="button" onClick={onConfirmAssign}>
-                Confirm assign {incoming.patient.fullName.split(" ")[0]} → {bed.bedNumber}
+                Confirm assign {(incomingName || "patient").split(" ")[0]} → {bed.bedNumber}
               </button>
             ) : null}
             {(head || admin) && bed.status === "NEEDS_CLEANING" ? (
@@ -157,7 +182,7 @@ export function PatientPanel({
             <p className="ls-empty">Status and bed moves are head doctor only.</p>
           ) : null}
         </>
-      )}
+      ) : null}
     </aside>
   );
 }
