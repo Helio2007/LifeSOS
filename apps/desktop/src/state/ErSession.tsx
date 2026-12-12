@@ -12,12 +12,11 @@ import type {
   EmergencyStatus,
   RfidVerifyResponse,
 } from "@lifesos/contracts";
-import { WS_EVENTS } from "@lifesos/contracts";
 import { api, USE_MOCK } from "../api/client";
 import type { BindTarget, DemoCard } from "../api/http";
 import type { ErRoomView } from "../api/rooms";
 import { ApiError, DEMO_RFID_CARDS } from "../mock/inProcessApi";
-import { playAlertSound, stopAlertSound, unlockAudio } from "../audio/alertSound";
+import { stopAlertSound, unlockAudio } from "../audio/alertSound";
 import { prefersReducedMotion } from "../staff/identity";
 
 interface ErContextValue {
@@ -44,7 +43,6 @@ interface ErContextValue {
   ackAlert: () => void;
   updateStatus: (status: EmergencyStatus) => Promise<void>;
   addNote: (text: string) => Promise<void>;
-  simulateIncoming: () => Promise<void>;
 }
 
 const ErContext = createContext<ErContextValue | null>(null);
@@ -80,18 +78,6 @@ export function ErProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = api.subscribe((event) => {
-      upsert(event.payload);
-      if (event.type === WS_EVENTS.EMERGENCY_CREATED) {
-        setPendingAlert(event.payload);
-        setSelectedId(event.payload.id);
-        playAlertSound();
-      }
-    });
-    return () => unsubscribe();
-  }, [upsert]);
-
-  useEffect(() => {
     if (USE_MOCK) {
       return;
     }
@@ -113,11 +99,6 @@ export function ErProvider({ children }: { children: ReactNode }) {
     ]);
     setEmergencies(cases);
     setRooms(roomRows);
-    const incoming = cases.find((item) => item.status === "CREATED" || item.status === "EN_ROUTE");
-    if (incoming) {
-      setPendingAlert((current) => current ?? incoming);
-      setSelectedId((current) => current ?? incoming.id);
-    }
   }, []);
 
   const verifyRfid = useCallback(
@@ -183,6 +164,9 @@ export function ErProvider({ children }: { children: ReactNode }) {
     setRfidError(null);
     setUnknownUid(null);
     setRooms([]);
+    setEmergencies([]);
+    setSelectedId(null);
+    setPendingAlert(null);
   }, []);
 
   const selectCase = useCallback((id: string) => {
@@ -231,11 +215,6 @@ export function ErProvider({ children }: { children: ReactNode }) {
     [requireStaff, selectedId, upsert],
   );
 
-  const simulateIncoming = useCallback(async () => {
-    await unlockAudio();
-    await api.simulateAmbulanceReport();
-  }, []);
-
   const selected = useMemo(
     () => emergencies.find((item) => item.id === selectedId) ?? null,
     [emergencies, selectedId],
@@ -266,7 +245,6 @@ export function ErProvider({ children }: { children: ReactNode }) {
       ackAlert,
       updateStatus,
       addNote,
-      simulateIncoming,
     }),
     [
       staff,
@@ -291,7 +269,6 @@ export function ErProvider({ children }: { children: ReactNode }) {
       ackAlert,
       updateStatus,
       addNote,
-      simulateIncoming,
     ],
   );
 

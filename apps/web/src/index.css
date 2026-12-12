@@ -40,7 +40,7 @@ h3 {
 }
 
 .gate__card {
-  width: min(32rem, 100%);
+  width: min(36rem, 100%);
   background: var(--ls-bg-raise);
   border: 1px solid var(--ls-line);
   border-top: 6px solid var(--ls-warning);
@@ -49,8 +49,33 @@ h3 {
   box-shadow: var(--ls-shadow);
 }
 
+.gate--ok .gate__card {
+  border-top-color: var(--ls-stable);
+}
+
+.gate--err .gate__card {
+  border-top-color: var(--ls-critical);
+}
+
 .gate__card h1 {
   font-size: var(--ls-type-hero);
+  line-height: 1.1;
+}
+
+.kicker {
+  margin: 0 0 0.4rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: var(--ls-type-xs);
+  font-weight: 700;
+}
+
+.kicker--ok {
+  color: var(--ls-stable);
+}
+
+.kicker--err {
+  color: var(--ls-critical);
 }
 
 .lede,
@@ -73,39 +98,45 @@ h3 {
 }
 
 .scan {
-  width: 6.5rem;
-  height: 6.5rem;
-  margin: 1rem 0;
+  width: 7.5rem;
+  height: 7.5rem;
+  margin: 1.2rem 0 1.4rem;
   position: relative;
 }
 
-.scan span {
+.scan__ring {
   position: absolute;
   inset: 0;
   border: 3px solid var(--ls-line);
   border-radius: 50%;
+}
+
+.scan__ring--live {
+  border-color: var(--ls-stable);
   animation: scan-pulse var(--ls-motion-slow) ease-out infinite;
 }
 
-.cards {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 1rem;
-}
-
-.chip {
-  background: var(--ls-bg-panel);
+.scan em {
+  position: absolute;
+  inset: 1.15rem;
+  display: grid;
+  place-items: center;
+  background: #0a1824;
   border: 1px solid var(--ls-line);
-  padding: 0.45rem 0.65rem;
-  cursor: pointer;
-  border-radius: var(--ls-radius-sm);
+  border-radius: 10px;
+  letter-spacing: 0.2em;
+  font-size: 0.8rem;
+  font-style: normal;
 }
 
-.chip span {
-  display: block;
-  color: var(--ls-muted);
-  font-size: 0.75rem;
+.rfid-hidden {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  border: 0;
+  padding: 0;
 }
 
 .topbar {

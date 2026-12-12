@@ -14,7 +14,6 @@ export function ErShell() {
     selected,
     lockDesk,
     selectCase,
-    simulateIncoming,
   } = useEr();
   const [clock, setClock] = useState(() => new Date());
 
@@ -41,9 +40,6 @@ export function ErShell() {
               </span>
             </span>
           ) : null}
-          <button type="button" className="btn" onClick={() => void simulateIncoming()}>
-            Simulate ambulance
-          </button>
           <button type="button" className="btn btn--ghost" onClick={lockDesk}>
             Log out
           </button>

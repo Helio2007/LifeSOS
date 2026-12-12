@@ -10,6 +10,6 @@ npm install
 npm run web
 ```
 
-Open http://127.0.0.1:5174 — sign in with admin card `0029528836` (Arben Kola). Live cards: emergencies, ambulances (`AVAILABLE` / `BUSY` / `OFFLINE`), beds (`AVAILABLE` / `OCCUPIED` / `NEEDS_CLEANING`).
+Open http://127.0.0.1:5174 and **scan an admin RFID card** on the USB reader (same wedge as the ER terminal). Doctor cards are rejected with 403. Live cards: emergencies, ambulances (`AVAILABLE` / `BUSY` / `OFFLINE`), beds (`AVAILABLE` / `OCCUPIED` / `NEEDS_CLEANING`).
 
 Design tokens are shared with the ER terminal (`packages/design-tokens`). Patient page is not in this cut.

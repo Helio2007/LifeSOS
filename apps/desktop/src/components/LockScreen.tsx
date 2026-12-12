@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
 import { useEr } from "../state/ErSession";
 import { staffHeadline } from "../staff/identity";
-import { RfidCards } from "./RfidCards";
 
 export function LockScreen() {
   const {
     pendingStaff,
-    emergencies,
     rfidError,
     rfidBusy,
     lastUid,
@@ -16,9 +14,6 @@ export function LockScreen() {
     bindRfid,
   } = useEr();
   const [clock, setClock] = useState(() => new Date());
-  const waiting = emergencies.filter(
-    (item) => item.status === "CREATED" || item.status === "EN_ROUTE",
-  ).length;
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 1000);
@@ -55,13 +50,7 @@ export function LockScreen() {
           <>
             <h1>Scan your card</h1>
             <p className="lede">
-              Hold the RFID card to the reader. Critical cases stay hidden until a doctor unlocks
-              this desk.
-            </p>
-            <p className="lock__wait">
-              {waiting === 0
-                ? "Desk clear"
-                : `${waiting} incoming case${waiting === 1 ? "" : "s"} — scan to view`}
+              Hold the RFID card to the USB reader. Only a doctor card unlocks this desk.
             </p>
           </>
         )}
@@ -70,7 +59,7 @@ export function LockScreen() {
           USB reader types the UID
           {lastUid ? ` · last ${lastUid.toUpperCase()}` : ""}
           {rfidBusy ? " · verifying…" : ""}
-          {usingBackend ? " · Spring Boot" : " · mock cards"}
+          {usingBackend ? " · Spring Boot" : " · backend offline"}
         </p>
 
         {unknownUid && bindTargets.length > 0 ? (
@@ -92,11 +81,6 @@ export function LockScreen() {
             </div>
           </div>
         ) : null}
-
-        <details className="lock__demo">
-          <summary>Demo cards (no reader)</summary>
-          <RfidCards />
-        </details>
       </div>
     </div>
   );
