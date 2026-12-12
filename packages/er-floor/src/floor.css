@@ -96,6 +96,10 @@
   min-height: 0;
 }
 
+.ls-body--wide {
+  grid-template-columns: minmax(0, 1fr) 20rem;
+}
+
 .ls-lane,
 .ls-panel {
   overflow: auto;
@@ -483,8 +487,168 @@
   fill: #102033;
 }
 
+.ls-bed--mine::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 2px solid var(--ls-info);
+  border-radius: 10px;
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.ls-bed--mine .ls-bed__fill,
+.ls-bed--mine.ls-bed--occupied .ls-bed__fill,
+.ls-bed--mine.ls-bed--occupied.ls-bed--critical .ls-bed__fill {
+  animation: none;
+}
+
+.ls-doc-rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--ls-bg-raise);
+  border-right: 1px solid var(--ls-line);
+  z-index: 30;
+  position: relative;
+}
+
+.ls-doc-rail .ls-lane {
+  border-right: 0;
+  flex: 1;
+  min-height: 8rem;
+}
+
+.ls-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  flex: 0 0 auto;
+  overflow: auto;
+  max-height: 62%;
+  padding: 0.9rem 0.85rem 1.1rem;
+  background: var(--ls-bg-raise);
+  color: var(--ls-text);
+  font-family: var(--ls-font);
+}
+
+.ls-doc__head {
+  display: grid;
+  grid-template-columns: 3.1rem minmax(0, 1fr);
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.ls-doc__photo {
+  width: 3.1rem;
+  height: 3.1rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #173044;
+  border: 1px solid var(--ls-line);
+  font-weight: 700;
+  object-fit: cover;
+}
+
+.ls-doc h2 {
+  margin: 0.1rem 0 0.15rem;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+
+.ls-doc__meta,
+.ls-doc__facts dt,
+.ls-doc h3 {
+  margin: 0;
+  color: var(--ls-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ls-doc__facts {
+  margin: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.ls-doc__facts dd {
+  margin: 0.15rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.ls-doc__facts em {
+  display: block;
+  font-style: normal;
+  color: var(--ls-muted);
+  font-size: 0.78rem;
+}
+
+.ls-doc__badge {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--ls-line);
+  border-radius: var(--ls-radius-sm);
+  background: var(--ls-bg-panel);
+  font-size: 0.78rem;
+  color: var(--ls-stable);
+}
+
+.ls-doc__badge time {
+  color: var(--ls-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ls-doc__patients {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.ls-doc__patient {
+  width: 100%;
+  text-align: left;
+  background: var(--ls-bg-panel);
+  border: 1px solid var(--ls-line);
+  border-left-width: 4px;
+  border-radius: var(--ls-radius-sm);
+  padding: 0.45rem 0.5rem;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  gap: 0.12rem;
+}
+
+.ls-doc__patient span {
+  color: var(--ls-muted);
+  font-size: 0.75rem;
+}
+
+.ls-doc__patient--critical {
+  border-left-color: var(--ls-critical);
+}
+
+.ls-doc__patient--urgent {
+  border-left-color: var(--ls-urgent);
+}
+
+.ls-doc__patient--stable {
+  border-left-color: var(--ls-stable);
+}
+
+.ls-doc__patient--active {
+  outline: 2px solid var(--ls-info);
+}
+
 @media (max-width: 1100px) {
-  .ls-body {
+  .ls-body,
+  .ls-body--wide {
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(22rem, 1fr) auto;
   }

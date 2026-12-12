@@ -20,6 +20,7 @@ export interface FloorCase {
   eta?: string | null;
   ambulanceId?: string | null;
   assignedDoctor?: string | null;
+  assignedDoctorId?: string | null;
   zoneCode?: string | null;
   bedNumber?: string | null;
   patient: { id?: string; fullName: string; age?: number; sex?: string };
@@ -63,6 +64,12 @@ export interface LiveErFloorProps {
   onAssign?: (emergencyId: string, bed: FloorBed) => void;
   onClean?: (bed: FloorBed) => void;
   onStatus?: (emergencyId: string, status: CaseStatus) => void;
+  selectedBedId?: string | null;
+  onSelectBedId?: (id: string | null) => void;
+  roomFilter?: string;
+  onRoomFilter?: (code: string) => void;
+  mineBedIds?: string[];
+  showIncoming?: boolean;
 }
 
 export interface FloorRoomInput {

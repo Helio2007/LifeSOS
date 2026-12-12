@@ -8,5 +8,9 @@ public record RfidVerifyResponse(
 		String initials,
 		String zoneCode,
 		String zoneName,
-		String displayRole) {
+		String displayRole,
+		String specialty,
+		String shiftStart,
+		String shiftEnd,
+		String photoUrl) {
 }

@@ -40,6 +40,12 @@ class RbacIT {
 		mvc.perform(get("/api/er/rooms").header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].code").exists());
+		mvc.perform(get("/api/er/me").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.staffId").value("10000000-0000-0000-0000-000000000002"))
+				.andExpect(jsonPath("$.displayRole").value("Head doctor"))
+				.andExpect(jsonPath("$.specialty").value("Emergency medicine"))
+				.andExpect(jsonPath("$.zoneCode").value("ER-A"));
 	}
 
 	@Test

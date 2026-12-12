@@ -8,6 +8,7 @@ export function BedSeat({
   assignMode,
   ripple,
   sweep,
+  mine,
   onSelect,
   onDropCase,
   onHover,
@@ -17,6 +18,7 @@ export function BedSeat({
   assignMode: boolean;
   ripple: boolean;
   sweep: boolean;
+  mine: boolean;
   onSelect: (bed: FloorBed) => void;
   onDropCase: (bed: FloorBed) => void;
   onHover: (bed: FloorBed | null) => void;
@@ -32,6 +34,7 @@ export function BedSeat({
     selected ? "ls-bed--selected" : "",
     ripple ? "ls-bed--ripple" : "",
     sweep ? "ls-bed--sweep" : "",
+    mine ? "ls-bed--mine" : "",
   ]
     .filter(Boolean)
     .join(" ");

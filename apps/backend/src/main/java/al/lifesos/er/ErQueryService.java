@@ -121,6 +121,7 @@ public class ErQueryService {
 				       z.code AS zone_code, b.bed_number, a.vehicle_code,
 				       p.id AS patient_id, p.first_name, p.last_name, p.is_unidentified,
 				       p.temp_identifier, p.date_of_birth, p.estimated_age, p.gender,
+				       e.assigned_doctor_id,
 				       du.first_name AS doctor_first, du.last_name AS doctor_last
 				FROM emergencies e
 				JOIN patients p ON p.id = e.patient_id
@@ -156,6 +157,7 @@ public class ErQueryService {
 					string(row.get("bed_number")),
 					string(row.get("vehicle_code")),
 					doctorName(string(row.get("doctor_first")), string(row.get("doctor_last"))),
+					string(row.get("assigned_doctor_id")),
 					"CRITICAL".equals(priority),
 					new PatientView(string(row.get("patient_id")), fullName, age, sex(string(row.get("gender")))),
 					symptoms(id, string(row.get("chief_complaint"))),

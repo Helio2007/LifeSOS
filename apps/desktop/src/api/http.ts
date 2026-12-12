@@ -38,6 +38,7 @@ interface BackendCase {
   zoneCode?: string | null;
   bedNumber?: string | null;
   assignedDoctor?: string | null;
+  assignedDoctorId?: string | null;
   ambulanceId?: string;
   critical?: boolean;
   priority?: Emergency["priority"];
@@ -98,6 +99,7 @@ function toEmergency(row: BackendCase): Emergency {
     zoneCode: row.zoneCode,
     bedNumber: row.bedNumber,
     assignedDoctor: row.assignedDoctor,
+    assignedDoctorId: row.assignedDoctorId,
   };
 }
 
@@ -131,5 +133,9 @@ export const httpApi = {
   async listEmergencies(token: string): Promise<Emergency[]> {
     const rows = await request<BackendCase[]>("/api/er/emergencies", { headers: auth(token) });
     return rows.map(toEmergency);
+  },
+
+  async sessionMe(token: string): Promise<RfidVerifyResponse> {
+    return request<RfidVerifyResponse>("/api/er/me", { headers: auth(token) });
   },
 };

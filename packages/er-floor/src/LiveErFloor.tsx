@@ -46,11 +46,27 @@ export function LiveErFloor({
   onAssign,
   onClean,
   onStatus,
+  selectedBedId: selectedBedIdProp,
+  onSelectBedId,
+  roomFilter,
+  onRoomFilter,
+  mineBedIds = [],
+  showIncoming = true,
 }: LiveErFloorProps) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [demo, setDemo] = useState(false);
-  const [filter, setFilter] = useState("ALL");
-  const [selectedBedId, setSelectedBedId] = useState<string | null>(null);
+  const [internalFilter, setInternalFilter] = useState("ALL");
+  const [internalBedId, setInternalBedId] = useState<string | null>(null);
+  const filter = roomFilter ?? internalFilter;
+  const selectedBedId = selectedBedIdProp !== undefined ? selectedBedIdProp : internalBedId;
+  const setFilter = (code: string) => {
+    onRoomFilter?.(code);
+    if (roomFilter === undefined) setInternalFilter(code);
+  };
+  const setSelectedBedId = (id: string | null) => {
+    onSelectBedId?.(id);
+    if (selectedBedIdProp === undefined) setInternalBedId(id);
+  };
   const [incomingId, setIncomingId] = useState<string | null>(null);
   const [rippleId, setRippleId] = useState<string | null>(null);
   const [sweepId, setSweepId] = useState<string | null>(null);
@@ -102,7 +118,7 @@ export function LiveErFloor({
 
   const selectedIncoming = incoming.find((item) => item.id === incomingId) ?? null;
   const selectedBed =
-    visibleRooms.flatMap((room) => room.beds).find((bed) => bed.id === selectedBedId) ?? null;
+    rooms.flatMap((room) => room.beds).find((bed) => bed.id === selectedBedId) ?? null;
   const selectedCase =
     allCases.find((item) => item.id === selectedBed?.emergencyId) ??
     allCases.find(
@@ -254,7 +270,8 @@ export function LiveErFloor({
         beds.find((bed) => bed.status === "AVAILABLE" && bed.bedNumber.startsWith("T-")) ??
         beds.find((bed) => bed.status === "AVAILABLE");
       if (!free) return;
-      setSelectedBedId(free.id);
+      const keepPatient = Boolean(selectedBedId);
+      if (!keepPatient) setSelectedBedId(free.id);
       await beat(900);
       if (cancelled) return;
       occupy(free, demoCase);
@@ -272,7 +289,7 @@ export function LiveErFloor({
         },
       }));
       pulse(free.id);
-      setSelectedBedId(free.id);
+      if (!keepPatient) setSelectedBedId(free.id);
       await beat(1600);
       if (cancelled) return;
       setOverlay((current) => ({
@@ -351,18 +368,21 @@ export function LiveErFloor({
         </div>
         <StatusLegend />
       </header>
-      <div className="ls-body">
-        <IncomingLane
-          cases={incoming}
-          selectedId={incomingId}
-          onSelect={(item) => setIncomingId(item.id === incomingId ? null : item.id)}
-        />
+      <div className={`ls-body${showIncoming ? "" : " ls-body--wide"}`}>
+        {showIncoming ? (
+          <IncomingLane
+            cases={incoming}
+            selectedId={incomingId}
+            onSelect={(item) => setIncomingId(item.id === incomingId ? null : item.id)}
+          />
+        ) : null}
         <FloorMap
           rooms={visibleRooms}
           selectedId={selectedBedId}
           assignMode={assignMode}
           rippleId={rippleId}
           sweepId={sweepId}
+          mineBedIds={mineBedIds}
           onSelect={onSelectBed}
           onDropCase={onDropCase}
         />
@@ -410,6 +430,7 @@ export function toFloorCases(
     eta?: string | null;
     ambulanceId?: string | null;
     assignedDoctor?: string | null;
+    assignedDoctorId?: string | null;
     zoneCode?: string | null;
     bedNumber?: string | null;
     patient: { id?: string; fullName: string; age?: number; sex?: string };
@@ -424,7 +445,8 @@ export function toFloorCases(
     priority: row.priority ?? "MODERATE",
     eta: row.eta,
     ambulanceId: row.ambulanceId,
-    assignedDoctor: row.assignedDoctor,
+            assignedDoctor: row.assignedDoctor,
+    assignedDoctorId: row.assignedDoctorId,
     zoneCode: row.zoneCode,
     bedNumber: row.bedNumber,
     patient: row.patient,

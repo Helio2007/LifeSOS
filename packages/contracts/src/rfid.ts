@@ -27,4 +27,8 @@ export interface RfidVerifyResponse {
   zoneCode?: string | null;
   zoneName?: string | null;
   displayRole?: string;
+  specialty?: string | null;
+  shiftStart?: string | null;
+  shiftEnd?: string | null;
+  photoUrl?: string | null;
 }

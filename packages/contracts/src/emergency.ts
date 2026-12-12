@@ -49,6 +49,7 @@ export interface Emergency {
   zoneCode?: string | null;
   bedNumber?: string | null;
   assignedDoctor?: string | null;
+  assignedDoctorId?: string | null;
 }
 
 export function isEmergencyStatus(value: string): value is EmergencyStatus {

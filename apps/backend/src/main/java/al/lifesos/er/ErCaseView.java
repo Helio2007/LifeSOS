@@ -14,6 +14,7 @@ public record ErCaseView(
 		String bedNumber,
 		String ambulanceId,
 		String assignedDoctor,
+		String assignedDoctorId,
 		boolean critical,
 		PatientView patient,
 		List<String> symptoms,

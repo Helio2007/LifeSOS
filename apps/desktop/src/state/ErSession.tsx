@@ -19,13 +19,28 @@ import { ApiError, DEMO_RFID_CARDS } from "../mock/inProcessApi";
 import { stopAlertSound, unlockAudio } from "../audio/alertSound";
 import { prefersReducedMotion } from "../staff/identity";
 
+const SESSION_KEY = "lifesos.er.session.v1";
+
+interface PersistedSession {
+  token: string;
+  staff: RfidVerifyResponse;
+  loggedInAt: string;
+  lastUid: string | null;
+  selectedBedId: string | null;
+  selectedId: string | null;
+  roomFilter: string;
+}
+
 interface ErContextValue {
   staff: RfidVerifyResponse | null;
   pendingStaff: RfidVerifyResponse | null;
   locked: boolean;
+  loggedInAt: string | null;
   emergencies: Emergency[];
   rooms: ErRoomView[];
   selectedId: string | null;
+  selectedBedId: string | null;
+  roomFilter: string;
   pendingAlert: Emergency | null;
   rfidError: string | null;
   rfidBusy: boolean;
@@ -40,6 +55,8 @@ interface ErContextValue {
   bindRfid: (username: string) => Promise<void>;
   lockDesk: () => void;
   selectCase: (id: string) => void;
+  selectBed: (id: string | null) => void;
+  setRoomFilter: (code: string) => void;
   ackAlert: () => void;
   updateStatus: (status: EmergencyStatus, emergencyId?: string) => Promise<void>;
   addNote: (text: string) => Promise<void>;
@@ -52,16 +69,30 @@ async function pause(ms: number) {
   await new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+function readSession(): PersistedSession | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as PersistedSession;
+  } catch {
+    return null;
+  }
+}
+
 export function ErProvider({ children }: { children: ReactNode }) {
-  const [staff, setStaff] = useState<RfidVerifyResponse | null>(null);
+  const [boot] = useState(readSession);
+  const [staff, setStaff] = useState<RfidVerifyResponse | null>(boot?.staff ?? null);
   const [pendingStaff, setPendingStaff] = useState<RfidVerifyResponse | null>(null);
+  const [loggedInAt, setLoggedInAt] = useState<string | null>(boot?.loggedInAt ?? null);
   const [emergencies, setEmergencies] = useState<Emergency[]>([]);
   const [rooms, setRooms] = useState<ErRoomView[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(boot?.selectedId ?? null);
+  const [selectedBedId, setSelectedBedId] = useState<string | null>(boot?.selectedBedId ?? null);
+  const [roomFilter, setRoomFilter] = useState(boot?.roomFilter || "ALL");
   const [pendingAlert, setPendingAlert] = useState<Emergency | null>(null);
   const [rfidError, setRfidError] = useState<string | null>(null);
   const [rfidBusy, setRfidBusy] = useState(false);
-  const [lastUid, setLastUid] = useState<string | null>(null);
+  const [lastUid, setLastUid] = useState<string | null>(boot?.lastUid ?? null);
   const [unknownUid, setUnknownUid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [demoCards, setDemoCards] = useState(DEMO_RFID_CARDS);
@@ -109,6 +140,59 @@ export function ErProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(timer);
   }, [loadDesk, staff]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const saved = readSession();
+    if (!saved?.token) return;
+    void (async () => {
+      try {
+        let next = saved.staff;
+        try {
+          next = await api.sessionMe(saved.token);
+        } catch {
+          await api.listRooms(saved.token);
+          next = { ...saved.staff, token: saved.token };
+        }
+        if (cancelled) return;
+        setStaff(next);
+        setLoggedInAt(saved.loggedInAt);
+        setSelectedBedId(saved.selectedBedId);
+        setSelectedId(saved.selectedId);
+        setRoomFilter(saved.roomFilter || "ALL");
+        setLastUid(saved.lastUid);
+        await loadDesk(next.token);
+      } catch {
+        if (!cancelled) {
+          sessionStorage.removeItem(SESSION_KEY);
+          setStaff(null);
+          setLoggedInAt(null);
+          setSelectedBedId(null);
+          setSelectedId(null);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadDesk]);
+
+  useEffect(() => {
+    if (!staff) {
+      sessionStorage.removeItem(SESSION_KEY);
+      return;
+    }
+    const payload: PersistedSession = {
+      token: staff.token,
+      staff,
+      loggedInAt: loggedInAt ?? new Date().toISOString(),
+      lastUid,
+      selectedBedId,
+      selectedId,
+      roomFilter,
+    };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(payload));
+  }, [staff, loggedInAt, lastUid, selectedBedId, selectedId, roomFilter]);
+
   const verifyRfid = useCallback(
     async (uid: string) => {
       setLastUid(uid);
@@ -122,6 +206,9 @@ export function ErProvider({ children }: { children: ReactNode }) {
         setPendingStaff(next);
         await pause(700);
         setStaff(next);
+        setLoggedInAt(new Date().toISOString());
+        setSelectedBedId(null);
+        setSelectedId(null);
         setUnknownUid(null);
         await loadDesk(next.token);
       } catch (error) {
@@ -151,6 +238,9 @@ export function ErProvider({ children }: { children: ReactNode }) {
         setPendingStaff(next);
         await pause(700);
         setStaff(next);
+        setLoggedInAt(new Date().toISOString());
+        setSelectedBedId(null);
+        setSelectedId(null);
         setUnknownUid(null);
         const cards = await api.demoCards();
         setDemoCards(cards);
@@ -167,18 +257,26 @@ export function ErProvider({ children }: { children: ReactNode }) {
 
   const lockDesk = useCallback(() => {
     stopAlertSound();
+    sessionStorage.removeItem(SESSION_KEY);
     setStaff(null);
     setPendingStaff(null);
+    setLoggedInAt(null);
     setRfidError(null);
     setUnknownUid(null);
     setRooms([]);
     setEmergencies([]);
     setSelectedId(null);
+    setSelectedBedId(null);
+    setRoomFilter("ALL");
     setPendingAlert(null);
   }, []);
 
   const selectCase = useCallback((id: string) => {
     setSelectedId(id);
+  }, []);
+
+  const selectBed = useCallback((id: string | null) => {
+    setSelectedBedId(id);
   }, []);
 
   const ackAlert = useCallback(() => {
@@ -235,9 +333,12 @@ export function ErProvider({ children }: { children: ReactNode }) {
       staff,
       pendingStaff,
       locked: !staff,
+      loggedInAt,
       emergencies,
       rooms,
       selectedId,
+      selectedBedId,
+      roomFilter,
       pendingAlert,
       rfidError,
       rfidBusy,
@@ -252,6 +353,8 @@ export function ErProvider({ children }: { children: ReactNode }) {
       bindRfid,
       lockDesk,
       selectCase,
+      selectBed,
+      setRoomFilter,
       ackAlert,
       updateStatus,
       addNote,
@@ -259,9 +362,12 @@ export function ErProvider({ children }: { children: ReactNode }) {
     [
       staff,
       pendingStaff,
+      loggedInAt,
       emergencies,
       rooms,
       selectedId,
+      selectedBedId,
+      roomFilter,
       pendingAlert,
       rfidError,
       rfidBusy,
@@ -276,6 +382,7 @@ export function ErProvider({ children }: { children: ReactNode }) {
       bindRfid,
       lockDesk,
       selectCase,
+      selectBed,
       ackAlert,
       updateStatus,
       addNote,

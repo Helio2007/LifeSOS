@@ -11,6 +11,7 @@ export function FloorMap({
   assignMode,
   rippleId,
   sweepId,
+  mineBedIds = [],
   onSelect,
   onDropCase,
 }: {
@@ -19,6 +20,7 @@ export function FloorMap({
   assignMode: boolean;
   rippleId: string | null;
   sweepId: string | null;
+  mineBedIds?: string[];
   onSelect: (bed: FloorBed) => void;
   onDropCase: (bed: FloorBed) => void;
 }) {
@@ -47,6 +49,7 @@ export function FloorMap({
             assignMode={assignMode}
             ripple={rippleId === bed.id}
             sweep={sweepId === bed.id}
+            mine={mineBedIds.includes(bed.id) || mineBedIds.includes(bed.bedNumber)}
             onSelect={onSelect}
             onDropCase={onDropCase}
             onHover={setHover}

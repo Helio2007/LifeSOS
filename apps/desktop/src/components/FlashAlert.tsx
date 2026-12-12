@@ -15,7 +15,7 @@ export function FlashAlert() {
 
   if (locked) {
     return (
-      <div className="flash" role="alertdialog" aria-modal="true" aria-labelledby="flash-title">
+      <div className="flash flash--locked" role="alertdialog" aria-modal="true" aria-labelledby="flash-title">
         <div className="flash__pulse" />
         <div className="flash__card">
           <p className="flash__kicker">Incoming emergency</p>
@@ -34,7 +34,7 @@ export function FlashAlert() {
   const { patient, vitals, ambulanceId, symptoms } = pendingAlert;
 
   return (
-    <div className="flash" role="alertdialog" aria-modal="true" aria-labelledby="flash-title">
+    <div className="flash flash--session" role="alertdialog" aria-modal="true" aria-labelledby="flash-title">
       <div className="flash__pulse" />
       <div className="flash__card">
         <p className="flash__kicker">

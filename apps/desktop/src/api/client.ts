@@ -38,4 +38,10 @@ export const api = {
   bindRfid: httpApi.bindRfid,
   demoCards: httpApi.demoCards,
   bindTargets: httpApi.bindTargets,
+  async sessionMe(token: string): Promise<RfidVerifyResponse> {
+    if (!backendConfigured()) {
+      throw new Error("No backend");
+    }
+    return httpApi.sessionMe(token);
+  },
 };

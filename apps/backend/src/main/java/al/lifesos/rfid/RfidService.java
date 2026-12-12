@@ -1,7 +1,10 @@
 package al.lifesos.rfid;
 
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -234,6 +237,20 @@ public class RfidService {
 		}
 	}
 
+	public RfidVerifyResponse sessionFor(UUID userId) {
+		List<Map<String, Object>> rows = jdbc.queryForList(
+				"""
+						SELECT id AS user_id, first_name, last_name, role
+						FROM users
+						WHERE id = ? AND status = 'ACTIVE'
+						""",
+				userId);
+		if (rows.isEmpty()) {
+			throw new RfidException(HttpStatus.UNAUTHORIZED, "INACTIVE", null, "This account is no longer active");
+		}
+		return session(rows.get(0));
+	}
+
 	private RfidVerifyResponse session(Map<String, Object> row) {
 		UUID userId = asUuid(row.get("user_id"));
 		String first = String.valueOf(row.get("first_name"));
@@ -243,6 +260,7 @@ public class RfidService {
 		Map<String, Object> zone = lookupZone(userId, dbRole);
 		String zoneCode = zone == null ? null : String.valueOf(zone.get("code"));
 		String zoneName = zone == null ? null : String.valueOf(zone.get("name"));
+		ZonedDateTime[] shift = demoShift();
 		return new RfidVerifyResponse(
 				userId.toString(),
 				name,
@@ -251,7 +269,43 @@ public class RfidService {
 				initials(first, last),
 				zoneCode,
 				zoneName,
-				displayRole(dbRole));
+				displayRole(dbRole),
+				specialty(name, dbRole),
+				shift[0].toInstant().toString(),
+				shift[1].toInstant().toString(),
+				null);
+	}
+
+	private static String specialty(String name, String dbRole) {
+		return switch (name) {
+			case "Elira Hoxha" -> "Emergency medicine";
+			case "Genti Marku" -> "Internal medicine";
+			case "Sonila Leka" -> "Trauma surgery";
+			case "Ilir Basha" -> "Emergency medicine";
+			default -> "HEAD_DOCTOR".equals(dbRole) ? "Emergency medicine" : "General medicine";
+		};
+	}
+
+	/** Fictional ER day/night windows. Doctors are not stored in work_schedules (paramedic-only). */
+	private static ZonedDateTime[] demoShift() {
+		ZonedDateTime now = ZonedDateTime.now(ZoneId.of("Europe/Tirane"));
+		int hour = now.getHour();
+		if (hour < 7) {
+			return new ZonedDateTime[] {
+					now.minusDays(1).with(LocalTime.of(19, 0)),
+					now.with(LocalTime.of(7, 0))
+			};
+		}
+		if (hour < 19) {
+			return new ZonedDateTime[] {
+					now.with(LocalTime.of(7, 0)),
+					now.with(LocalTime.of(19, 0))
+			};
+		}
+		return new ZonedDateTime[] {
+				now.with(LocalTime.of(19, 0)),
+				now.plusDays(1).with(LocalTime.of(7, 0))
+		};
 	}
 
 	private Map<String, Object> lookupZone(UUID userId, String dbRole) {

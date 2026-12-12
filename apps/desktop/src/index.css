@@ -270,6 +270,25 @@ button:focus-visible {
   min-height: 0;
 }
 
+.shell--doctor {
+  grid-template-columns: 18.5rem minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.shell--doctor .topbar {
+  grid-column: 1 / -1;
+}
+
+.shell--doctor .ls-doc-rail {
+  grid-row: 2;
+  min-height: 0;
+}
+
+.shell--doctor .ls-floor {
+  grid-row: 2;
+  min-height: 0;
+}
+
 .topbar {
   display: flex;
   justify-content: space-between;
@@ -603,6 +622,12 @@ main {
   display: grid;
   place-items: center;
   background: #120508;
+}
+
+.flash--session {
+  left: 18.5rem;
+  z-index: 25;
+  background: rgba(18, 5, 8, 0.78);
 }
 
 .flash__pulse {

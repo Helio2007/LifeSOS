@@ -34,6 +34,7 @@ const DEMO_CARDS: Record<string, Omit<RfidVerifyResponse, "token">> = {
     zoneCode: "ER-A",
     zoneName: "Salla e Urgjencës A",
     displayRole: "Head doctor",
+    specialty: "Emergency medicine",
   },
   "04E5F6A7B8": {
     staffId: "10000000-0000-0000-0000-000000000003",
@@ -43,6 +44,7 @@ const DEMO_CARDS: Record<string, Omit<RfidVerifyResponse, "token">> = {
     zoneCode: "ER-A",
     zoneName: "Salla e Urgjencës A",
     displayRole: "Doctor",
+    specialty: "Internal medicine",
   },
   "0030905092": {
     staffId: "10000000-0000-0000-0000-000000000004",
@@ -52,6 +54,7 @@ const DEMO_CARDS: Record<string, Omit<RfidVerifyResponse, "token">> = {
     zoneCode: "ER-B",
     zoneName: "Salla e Urgjencës B",
     displayRole: "Doctor",
+    specialty: "Trauma surgery",
   },
   "0029528836": {
     staffId: "10000000-0000-0000-0000-000000000001",

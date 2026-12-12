@@ -52,6 +52,8 @@ class RfidVerifyIT {
 		assertThat(session.displayRole()).isEqualTo("Head doctor");
 		assertThat(session.initials()).isEqualTo("EH");
 		assertThat(session.zoneCode()).isEqualTo("ER-A");
+		assertThat(session.specialty()).isEqualTo("Emergency medicine");
+		assertThat(session.shiftStart()).isNotBlank();
 		assertThat(session.staffId()).isEqualTo("10000000-0000-0000-0000-000000000002");
 		assertThat(jwt.parse(session.token()).role()).isEqualTo("HEAD_DOCTOR");
 		assertThat(jdbc.queryForObject(

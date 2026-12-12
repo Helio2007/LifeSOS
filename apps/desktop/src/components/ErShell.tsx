@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  DoctorPanel,
+  IncomingLane,
   LiveErFloor,
+  enrichDoctor,
   floorRoleOf,
+  myPatientsOf,
   toFloorCases,
   toFloorRooms,
 } from "@lifesos/er-floor";
@@ -10,7 +14,18 @@ import { useEr } from "../state/ErSession";
 import { staffHeadline } from "../staff/identity";
 
 export function ErShell() {
-  const { staff, emergencies, rooms, lockDesk, updateStatus } = useEr();
+  const {
+    staff,
+    emergencies,
+    rooms,
+    lockDesk,
+    updateStatus,
+    loggedInAt,
+    selectedBedId,
+    selectBed,
+    roomFilter,
+    setRoomFilter,
+  } = useEr();
   const [clock, setClock] = useState(() => new Date());
 
   useEffect(() => {
@@ -24,9 +39,26 @@ export function ErShell() {
     () => floorCases.filter((item) => !item.bedNumber),
     [floorCases],
   );
+  const doctor = staff && staff.role !== "ADMIN" ? enrichDoctor(staff) : null;
+  const myPatients = useMemo(
+    () => (doctor ? myPatientsOf(floorCases, doctor) : []),
+    [doctor, floorCases],
+  );
+  const mineBedIds = useMemo(
+    () => myPatients.map((item) => item.bedNumber).filter((value): value is string => Boolean(value)),
+    [myPatients],
+  );
+  const selectedCaseId =
+    floorCases.find(
+      (item) =>
+        item.bedNumber &&
+        floorRooms.some((room) =>
+          room.beds.some((bed) => bed.id === selectedBedId && bed.bedNumber === item.bedNumber),
+        ),
+    )?.id ?? null;
 
   return (
-    <div className="shell shell--floor">
+    <div className={doctor ? "shell shell--floor shell--doctor" : "shell shell--floor"}>
       <header className="topbar">
         <div>
           <p className="eyebrow">LifeSOS</p>
@@ -49,6 +81,27 @@ export function ErShell() {
         </div>
       </header>
 
+      {doctor ? (
+        <div className="ls-doc-rail">
+          <DoctorPanel
+            doctor={doctor}
+            loggedInAt={loggedInAt ?? new Date().toISOString()}
+            patients={myPatients}
+            selectedCaseId={selectedCaseId}
+            onSelectPatient={(item) => {
+              const bed = rooms
+                .flatMap((room) => room.beds)
+                .find((row) => row.bedNumber === item.bedNumber);
+              if (bed) selectBed(bed.id);
+              if (roomFilter !== "ALL" && item.zoneCode && roomFilter !== item.zoneCode) {
+                setRoomFilter(item.zoneCode);
+              }
+            }}
+          />
+          <IncomingLane cases={incoming} selectedId={null} onSelect={() => undefined} />
+        </div>
+      ) : null}
+
       {staff ? (
         <LiveErFloor
           rooms={floorRooms}
@@ -56,6 +109,12 @@ export function ErShell() {
           cases={floorCases}
           role={floorRoleOf(staff)}
           zoneCode={staff.zoneCode}
+          selectedBedId={selectedBedId}
+          onSelectBedId={selectBed}
+          roomFilter={roomFilter}
+          onRoomFilter={setRoomFilter}
+          mineBedIds={mineBedIds}
+          showIncoming={!doctor}
           onStatus={(emergencyId, status) => {
             void updateStatus(status, emergencyId);
           }}
