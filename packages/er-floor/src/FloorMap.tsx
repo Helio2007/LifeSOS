@@ -31,18 +31,22 @@ export function FloorMap({
 
   return (
     <div className="ls-map-wrap" role="group" aria-label="ER bed map">
-      <div className={`ls-map${assignMode ? " ls-map--assign" : ""}`}>
-        <svg className="ls-plan" viewBox={`0 0 ${FLOOR_W} ${FLOOR_H}`} aria-hidden>
-          <defs>
-            <pattern id="ls-grid" width="28" height="28" patternUnits="userSpaceOnUse">
-              <path d="M 28 0 L 0 0 0 28" fill="none" stroke="var(--ls-grid)" strokeWidth="1" />
-            </pattern>
-          </defs>
-          <rect width={FLOOR_W} height={FLOOR_H} fill="url(#ls-grid)" />
-          {rooms.map((room) => (
-            <RoomZone key={room.code} room={room} />
-          ))}
-        </svg>
+      <svg
+        className={`ls-map${assignMode ? " ls-map--assign" : ""}`}
+        viewBox={`0 0 ${FLOOR_W} ${FLOOR_H}`}
+        width="100%"
+        height="100%"
+        preserveAspectRatio="xMidYMid meet"
+      >
+        <defs>
+          <pattern id="ls-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+            <path d="M 28 0 L 0 0 0 28" fill="none" stroke="var(--ls-grid)" strokeWidth="1" />
+          </pattern>
+        </defs>
+        <rect width={FLOOR_W} height={FLOOR_H} fill="url(#ls-grid)" />
+        {rooms.map((room) => (
+          <RoomZone key={room.code} room={room} />
+        ))}
         {beds.map((bed) => (
           <BedSeat
             key={bed.id}
@@ -58,8 +62,8 @@ export function FloorMap({
             onHover={setHover}
           />
         ))}
-        {hover ? <BedTooltip bed={hover} /> : null}
-      </div>
+      </svg>
+      {hover ? <BedTooltip bed={hover} /> : null}
     </div>
   );
 }

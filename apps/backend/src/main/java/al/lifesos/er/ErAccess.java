@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import al.lifesos.api.ApiException;
+import al.lifesos.demo.DemoProperties;
 import al.lifesos.security.StaffPrincipal;
 import al.lifesos.security.WsDestinations;
 
@@ -14,9 +15,11 @@ import al.lifesos.security.WsDestinations;
 public class ErAccess {
 
 	private final JdbcTemplate jdbc;
+	private final DemoProperties demo;
 
-	public ErAccess(JdbcTemplate jdbc) {
+	public ErAccess(JdbcTemplate jdbc, DemoProperties demo) {
 		this.jdbc = jdbc;
+		this.demo = demo;
 	}
 
 	public boolean isHead(StaffPrincipal principal) {
@@ -67,6 +70,19 @@ public class ErAccess {
 
 	public void requireHead(StaffPrincipal principal) {
 		if (!isHead(principal)) {
+			throw ApiException.forbidden("Only the head doctor can do this");
+		}
+	}
+
+	public boolean canAssign(StaffPrincipal principal) {
+		if (isHead(principal)) {
+			return true;
+		}
+		return demo.isAdminCanAssign() && principal != null && "ADMIN".equals(principal.role());
+	}
+
+	public void requireAssign(StaffPrincipal principal) {
+		if (!canAssign(principal)) {
 			throw ApiException.forbidden("Only the head doctor can do this");
 		}
 	}
