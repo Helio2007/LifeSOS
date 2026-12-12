@@ -1,29 +1,68 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RfidVerifyResponse } from "@lifesos/contracts";
+import {
+  LiveErFloor,
+  floorRoleOf,
+  toFloorCases,
+  toFloorRooms,
+  type FloorRole,
+  type FloorRoomInput,
+} from "@lifesos/er-floor";
 import { RfidCatcher } from "./RfidCatcher";
 
 const API = (import.meta.env.VITE_API_BASE as string | undefined) || "http://127.0.0.1:8080";
 
 interface Overview {
+  rooms?: Array<{
+    id: string;
+    code: string;
+    name: string;
+    headDoctor?: { name: string } | null;
+    beds: FloorRoomInput["beds"];
+  }>;
   emergencies: Array<{
     id: string;
     status: string;
     priority: string;
-    patient: { fullName: string };
+    eta?: string | null;
     ambulanceId?: string;
+    assignedDoctor?: string | null;
     zoneCode?: string;
+    bedNumber?: string | null;
+    patient: { fullName: string; age?: number; sex?: string };
+    vitals?: {
+      heartRateBpm: number;
+      systolicMmhg: number;
+      diastolicMmhg: number;
+      spo2Percent: number;
+      respiratoryRate: number;
+      temperatureC: number;
+    } | null;
   }>;
   ambulances: Array<{ id: string; code: string; status: string; plate_number: string }>;
   beds: Array<{ id: string; bed_number: string; status: string; zone_code: string }>;
 }
 
-function toneFor(status: string, priority?: string): string {
-  if (priority === "CRITICAL" || status === "CRITICAL") return "tone-critical";
-  if (status === "BUSY" || status === "OCCUPIED" || status === "NEEDS_CLEANING" || status === "EN_ROUTE") {
-    return "tone-warning";
+function roomsFromOverview(overview: Overview | null): FloorRoomInput[] {
+  if (!overview) return [];
+  if (overview.rooms?.length) return toFloorRooms(overview.rooms);
+  const grouped = new Map<string, FloorRoomInput>();
+  for (const bed of overview.beds ?? []) {
+    const code = bed.zone_code;
+    const room = grouped.get(code) ?? {
+      id: code,
+      code,
+      name: code,
+      beds: [],
+    };
+    room.beds.push({
+      id: bed.id,
+      bedNumber: bed.bed_number,
+      status: bed.status,
+    });
+    grouped.set(code, room);
   }
-  if (status === "AVAILABLE" || status === "COMPLETED") return "tone-stable";
-  return "tone-warning";
+  return [...grouped.values()];
 }
 
 function prefersReducedMotion(): boolean {
@@ -178,54 +217,26 @@ export default function App() {
 
           {error ? <p className="error" style={{ padding: "0 1.4rem" }}>{error}</p> : null}
 
-          <div className="grid">
-            <section>
-              <p className="eyebrow">Emergencies</p>
-              <div className="row">
-                {(overview?.emergencies ?? []).map((item) => (
-                  <article key={item.id} className={`card ${toneFor(item.status, item.priority)}`}>
-                    <p className="status">
-                      {item.priority} · {item.status.replaceAll("_", " ")}
-                    </p>
-                    <h3>{item.patient.fullName}</h3>
-                    <p>
-                      {item.ambulanceId ?? "No ambulance"}
-                      {item.zoneCode ? ` · ${item.zoneCode}` : ""}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            </section>
-
-            <section>
-              <p className="eyebrow">Ambulances</p>
-              <div className="row">
-                {(overview?.ambulances ?? []).map((item) => (
-                  <article key={item.id} className={`card ${toneFor(item.status)}`}>
-                    <p className="status">{item.status}</p>
-                    <h3>{item.code}</h3>
-                    <p>{item.plate_number}</p>
-                  </article>
-                ))}
-              </div>
-            </section>
-
-            <section>
-              <p className="eyebrow">Beds</p>
-              <div className="row">
-                {(overview?.beds ?? []).map((item) => (
-                  <article key={item.id} className={`card ${toneFor(item.status)}`}>
-                    <p className="status">{item.status.replaceAll("_", " ")}</p>
-                    <h3>
-                      {item.zone_code} · {item.bed_number}
-                    </h3>
-                  </article>
-                ))}
-              </div>
-            </section>
-          </div>
+          <CommandFloor overview={overview} role={floorRoleOf(staff)} />
         </div>
       )}
     </>
+  );
+}
+
+function CommandFloor({ overview, role }: { overview: Overview | null; role: FloorRole }) {
+  const rooms = useMemo(() => roomsFromOverview(overview), [overview]);
+  const cases = useMemo(() => toFloorCases(overview?.emergencies ?? []), [overview]);
+  const incoming = useMemo(
+    () => cases.filter((item) => !item.bedNumber),
+    [cases],
+  );
+  return (
+    <LiveErFloor
+      rooms={rooms}
+      incoming={incoming}
+      cases={cases}
+      role={role}
+    />
   );
 }

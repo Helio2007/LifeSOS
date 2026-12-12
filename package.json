@@ -6,7 +6,8 @@
   "workspaces": [
     "apps/desktop",
     "apps/web",
-    "packages/contracts"
+    "packages/contracts",
+    "packages/er-floor"
   ],
   "scripts": {
     "desktop": "npm run dev -w @lifesos/desktop",

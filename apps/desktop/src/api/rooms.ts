@@ -13,6 +13,8 @@ export interface BedView {
   patientName: string | null;
   caseStatus: string | null;
   priority: string | null;
+  emergencyId?: string | null;
+  statusChangedAt?: string | null;
 }
 
 export interface ErRoomView {

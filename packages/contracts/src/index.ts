@@ -14,6 +14,7 @@ export {
   type WsEventName,
   type EmergencyCreatedEvent,
   type EmergencyUpdatedEvent,
+  type BedUpdatedEvent,
   type LifeSosWsEvent,
 } from "./websocket";
 

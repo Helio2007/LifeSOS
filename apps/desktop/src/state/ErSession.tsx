@@ -41,7 +41,7 @@ interface ErContextValue {
   lockDesk: () => void;
   selectCase: (id: string) => void;
   ackAlert: () => void;
-  updateStatus: (status: EmergencyStatus) => Promise<void>;
+  updateStatus: (status: EmergencyStatus, emergencyId?: string) => Promise<void>;
   addNote: (text: string) => Promise<void>;
 }
 
@@ -100,6 +100,14 @@ export function ErProvider({ children }: { children: ReactNode }) {
     setEmergencies(cases);
     setRooms(roomRows);
   }, []);
+
+  useEffect(() => {
+    if (!staff?.token) return;
+    const timer = window.setInterval(() => {
+      void loadDesk(staff.token);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [loadDesk, staff]);
 
   const verifyRfid = useCallback(
     async (uid: string) => {
@@ -186,13 +194,15 @@ export function ErProvider({ children }: { children: ReactNode }) {
   }, [staff]);
 
   const updateStatus = useCallback(
-    async (status: EmergencyStatus) => {
-      if (!selectedId) return;
+    async (status: EmergencyStatus, emergencyId?: string) => {
+      const id = emergencyId ?? selectedId;
+      if (!id) return;
       const actor = requireStaff();
       setBusy(true);
       try {
-        const updated = await api.updateStatus(selectedId, status, actor);
+        const updated = await api.updateStatus(id, status, actor);
         upsert(updated);
+        setSelectedId(id);
       } finally {
         setBusy(false);
       }

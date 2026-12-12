@@ -37,6 +37,7 @@ interface BackendCase {
   eta?: string | null;
   zoneCode?: string | null;
   bedNumber?: string | null;
+  assignedDoctor?: string | null;
   ambulanceId?: string;
   critical?: boolean;
   priority?: Emergency["priority"];
@@ -96,6 +97,7 @@ function toEmergency(row: BackendCase): Emergency {
     eta: row.eta,
     zoneCode: row.zoneCode,
     bedNumber: row.bedNumber,
+    assignedDoctor: row.assignedDoctor,
   };
 }
 

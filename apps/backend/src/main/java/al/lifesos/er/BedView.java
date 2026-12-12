@@ -6,5 +6,7 @@ public record BedView(
 		String status,
 		String patientName,
 		String caseStatus,
-		String priority) {
+		String priority,
+		String emergencyId,
+		String statusChangedAt) {
 }

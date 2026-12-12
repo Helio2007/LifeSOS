@@ -1,20 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  LiveErFloor,
+  floorRoleOf,
+  toFloorCases,
+  toFloorRooms,
+} from "@lifesos/er-floor";
 import { USE_MOCK } from "../api/client";
 import { useEr } from "../state/ErSession";
 import { staffHeadline } from "../staff/identity";
-import { CaseDetail } from "./CaseDetail";
-import { RoomBoard } from "./RoomBoard";
 
 export function ErShell() {
-  const {
-    staff,
-    emergencies,
-    rooms,
-    selectedId,
-    selected,
-    lockDesk,
-    selectCase,
-  } = useEr();
+  const { staff, emergencies, rooms, lockDesk, updateStatus } = useEr();
   const [clock, setClock] = useState(() => new Date());
 
   useEffect(() => {
@@ -22,8 +18,15 @@ export function ErShell() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const floorRooms = useMemo(() => toFloorRooms(rooms), [rooms]);
+  const floorCases = useMemo(() => toFloorCases(emergencies), [emergencies]);
+  const incoming = useMemo(
+    () => floorCases.filter((item) => !item.bedNumber),
+    [floorCases],
+  );
+
   return (
-    <div className="shell">
+    <div className="shell shell--floor">
       <header className="topbar">
         <div>
           <p className="eyebrow">LifeSOS</p>
@@ -46,45 +49,18 @@ export function ErShell() {
         </div>
       </header>
 
-      <div className="workspace">
-        <nav className="queue" aria-label="Emergency queue">
-          <p className="eyebrow">Live cases</p>
-          {emergencies.length === 0 ? (
-            <p className="hint waiting">Waiting for ambulance report…</p>
-          ) : (
-            <ul>
-              {emergencies.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className={item.id === selectedId ? "queue__item queue__item--active" : "queue__item"}
-                    onClick={() => selectCase(item.id)}
-                  >
-                    <strong>{item.patient.fullName}</strong>
-                    <span>
-                      {item.status.replaceAll("_", " ")}
-                      {item.critical ? " · CRITICAL" : ""}
-                      {item.zoneCode ? ` · ${item.zoneCode}` : ""}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </nav>
-
-        <main>
-          <RoomBoard rooms={rooms} onSelectCase={selectCase} />
-          {selected ? (
-            <CaseDetail emergency={selected} />
-          ) : (
-            <div className="empty">
-              <h2>Select a patient or wait for the next ambulance</h2>
-              <p>Statuses: CREATED → EN_ROUTE → ARRIVED → IN_TREATMENT → COMPLETED</p>
-            </div>
-          )}
-        </main>
-      </div>
+      {staff ? (
+        <LiveErFloor
+          rooms={floorRooms}
+          incoming={incoming}
+          cases={floorCases}
+          role={floorRoleOf(staff)}
+          zoneCode={staff.zoneCode}
+          onStatus={(emergencyId, status) => {
+            void updateStatus(status, emergencyId);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

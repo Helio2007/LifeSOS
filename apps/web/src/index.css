@@ -28,15 +28,22 @@ h3 {
   margin: 0;
 }
 
-.gate,
-.dash {
-  min-height: 100vh;
-}
-
 .gate {
+  min-height: 100vh;
   display: grid;
   place-items: center;
   padding: var(--ls-space-6);
+}
+
+.dash {
+  min-height: 100vh;
+  height: 100vh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.dash .ls-floor {
+  min-height: 0;
 }
 
 .gate__card {

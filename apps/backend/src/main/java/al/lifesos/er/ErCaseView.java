@@ -13,6 +13,7 @@ public record ErCaseView(
 		String zoneCode,
 		String bedNumber,
 		String ambulanceId,
+		String assignedDoctor,
 		boolean critical,
 		PatientView patient,
 		List<String> symptoms,

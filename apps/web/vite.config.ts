@@ -22,6 +22,10 @@ export default defineConfig({
         __dirname,
         "../../packages/design-tokens/tokens.css",
       ),
+      "@lifesos/er-floor": path.resolve(
+        __dirname,
+        "../../packages/er-floor/src/index.ts",
+      ),
     },
   },
 });

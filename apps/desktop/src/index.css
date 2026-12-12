@@ -262,6 +262,14 @@ button:focus-visible {
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
+.shell--floor {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.shell--floor .ls-floor {
+  min-height: 0;
+}
+
 .topbar {
   display: flex;
   justify-content: space-between;

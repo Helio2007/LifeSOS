@@ -67,9 +67,9 @@ public class ErQueryService {
 					zoneId);
 			List<BedView> beds = jdbc.query(
 					"""
-							SELECT b.id, b.bed_number, b.status,
+							SELECT b.id, b.bed_number, b.status, b.status_changed_at,
 							       p.first_name, p.last_name, p.is_unidentified, p.temp_identifier,
-							       e.status AS case_status, e.priority
+							       e.id AS emergency_id, e.status AS case_status, e.priority
 							FROM beds b
 							LEFT JOIN emergencies e ON e.assigned_bed_id = b.id AND e.status <> 'COMPLETED'
 							LEFT JOIN patients p ON p.id = e.patient_id
@@ -86,7 +86,9 @@ public class ErQueryService {
 									rs.getString("last_name"),
 									rs.getString("temp_identifier")),
 							rs.getString("case_status"),
-							rs.getString("priority")),
+							rs.getString("priority"),
+							rs.getString("emergency_id"),
+							iso(rs.getTimestamp("status_changed_at"))),
 					zoneId);
 			List<ErCaseView> patients = casesForZone(String.valueOf(zone.get("code")));
 			rooms.add(new ErRoomView(
@@ -118,12 +120,14 @@ public class ErQueryService {
 				       e.estimated_arrival_at, e.chief_complaint,
 				       z.code AS zone_code, b.bed_number, a.vehicle_code,
 				       p.id AS patient_id, p.first_name, p.last_name, p.is_unidentified,
-				       p.temp_identifier, p.date_of_birth, p.estimated_age, p.gender
+				       p.temp_identifier, p.date_of_birth, p.estimated_age, p.gender,
+				       du.first_name AS doctor_first, du.last_name AS doctor_last
 				FROM emergencies e
 				JOIN patients p ON p.id = e.patient_id
 				JOIN ambulances a ON a.id = e.ambulance_id
 				LEFT JOIN beds b ON b.id = e.assigned_bed_id
 				LEFT JOIN hospital_zones z ON z.id = b.zone_id
+				LEFT JOIN users du ON du.id = e.assigned_doctor_id
 				WHERE 1=1
 				""";
 	}
@@ -151,6 +155,7 @@ public class ErQueryService {
 					string(row.get("zone_code")),
 					string(row.get("bed_number")),
 					string(row.get("vehicle_code")),
+					doctorName(string(row.get("doctor_first")), string(row.get("doctor_last"))),
 					"CRITICAL".equals(priority),
 					new PatientView(string(row.get("patient_id")), fullName, age, sex(string(row.get("gender")))),
 					symptoms(id, string(row.get("chief_complaint"))),
@@ -230,6 +235,13 @@ public class ErQueryService {
 						ORDER BY z.code, b.bed_number
 						"""));
 		return body;
+	}
+
+	private static String doctorName(String first, String last) {
+		if (first == null && last == null) {
+			return null;
+		}
+		return ((first == null ? "" : first) + " " + (last == null ? "" : last)).trim();
 	}
 
 	private static StaffRef staff(String id, String first, String last, String role) {
