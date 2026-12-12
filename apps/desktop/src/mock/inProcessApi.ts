@@ -26,35 +26,39 @@ type WsListener = (event: LifeSosWsEvent) => void;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const DEMO_CARDS: Record<string, Omit<RfidVerifyResponse, "token">> = {
-  "04A1B2C3D4": {
+  "0031363844": {
     staffId: "10000000-0000-0000-0000-000000000002",
     name: "Elira Hoxha",
     role: "PHYSICIAN",
+    initials: "EH",
+    zoneCode: "ER-A",
+    zoneName: "Salla e Urgjencës A",
+    displayRole: "Head doctor",
   },
   "04E5F6A7B8": {
     staffId: "10000000-0000-0000-0000-000000000003",
     name: "Genti Marku",
     role: "PHYSICIAN",
+    initials: "GM",
+    zoneCode: "ER-A",
+    zoneName: "Salla e Urgjencës A",
+    displayRole: "Doctor",
   },
-  "04C9D0E1F2": {
+  "0030905092": {
     staffId: "10000000-0000-0000-0000-000000000004",
     name: "Sonila Leka",
     role: "PHYSICIAN",
+    initials: "SL",
+    zoneCode: "ER-B",
+    zoneName: "Salla e Urgjencës B",
+    displayRole: "Doctor",
   },
-  "04112233AA": {
+  "0029528836": {
     staffId: "10000000-0000-0000-0000-000000000001",
     name: "Arben Kola",
     role: "ADMIN",
-  },
-  "04A1B2C3": {
-    staffId: "10000000-0000-0000-0000-000000000002",
-    name: "Elira Hoxha",
-    role: "PHYSICIAN",
-  },
-  "04D4E5F6": {
-    staffId: "10000000-0000-0000-0000-000000000003",
-    name: "Genti Marku",
-    role: "PHYSICIAN",
+    initials: "AK",
+    displayRole: "Admin",
   },
 };
 
@@ -129,7 +133,16 @@ class InProcessApi {
     const uid = body.uid.trim().toUpperCase();
     const staff = DEMO_CARDS[uid];
     if (!staff) {
-      throw new ApiError(401, `Unknown RFID UID ${uid || "(empty)"}`);
+      throw new ApiError(401, "Unknown RFID card. This card is not linked to anyone.", {
+        error: "UNKNOWN_UID",
+        uid,
+      });
+    }
+    if (body.client === "DESKTOP" && staff.role === "ADMIN") {
+      throw new ApiError(403, "This card has no access to the ER terminal", {
+        error: "WRONG_APP",
+        uid,
+      });
     }
     return {
       ...staff,

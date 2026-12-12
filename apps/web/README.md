@@ -1,7 +1,15 @@
 # LifeSOS web (Command Center)
 
-React admin surface for emergencies, ambulances, and beds.
+React admin dashboard. **Admin cards only.** A doctor token is rejected with HTTP 403 by Spring Security (`/api/admin/**`).
 
-Not implemented in this PR. It will subscribe to the same Spring Boot WebSocket events (`emergency.created`, `emergency.updated`) defined in `packages/contracts`.
+Talks **only** to Spring Boot (`VITE_API_BASE`, default `http://127.0.0.1:8080`). Never to PostgreSQL.
 
-The web app talks **only** to the Spring Boot backend.
+```bash
+# from repo root, with backend already running
+npm install
+npm run web
+```
+
+Open http://127.0.0.1:5174 — sign in with admin card `0029528836` (Arben Kola). Live cards: emergencies, ambulances (`AVAILABLE` / `BUSY` / `OFFLINE`), beds (`AVAILABLE` / `OCCUPIED` / `NEEDS_CLEANING`).
+
+Design tokens are shared with the ER terminal (`packages/design-tokens`). Patient page is not in this cut.

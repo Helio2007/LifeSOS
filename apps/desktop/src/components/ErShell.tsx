@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { USE_MOCK } from "../api/client";
 import { useEr } from "../state/ErSession";
+import { staffHeadline } from "../staff/identity";
 import { CaseDetail } from "./CaseDetail";
-import { RfidPanel } from "./RfidPanel";
+import { RoomBoard } from "./RoomBoard";
 
 export function ErShell() {
   const {
     staff,
     emergencies,
+    rooms,
     selectedId,
     selected,
     lockDesk,
@@ -30,13 +32,20 @@ export function ErShell() {
         </div>
         <div className="topbar__meta">
           <span className="clock">{clock.toLocaleTimeString()}</span>
-          <span className="pill">{USE_MOCK ? "Mock API" : "Spring Boot"}</span>
-          <span className="pill">{staff?.name}</span>
+          <span className="pill">{USE_MOCK ? "Mock API" : "Live"}</span>
+          {staff ? (
+            <span className="who">
+              <span className="avatar">{staff.initials ?? staff.name.slice(0, 2)}</span>
+              <span>
+                <strong>{staffHeadline(staff)}</strong>
+              </span>
+            </span>
+          ) : null}
           <button type="button" className="btn" onClick={() => void simulateIncoming()}>
-            Simulate ambulance report
+            Simulate ambulance
           </button>
           <button type="button" className="btn btn--ghost" onClick={lockDesk}>
-            Lock desk
+            Log out
           </button>
         </div>
       </header>
@@ -58,7 +67,8 @@ export function ErShell() {
                     <strong>{item.patient.fullName}</strong>
                     <span>
                       {item.status.replaceAll("_", " ")}
-                      {item.critical ? " · CRIT" : ""}
+                      {item.critical ? " · CRITICAL" : ""}
+                      {item.zoneCode ? ` · ${item.zoneCode}` : ""}
                     </span>
                   </button>
                 </li>
@@ -68,19 +78,17 @@ export function ErShell() {
         </nav>
 
         <main>
+          <RoomBoard rooms={rooms} onSelectCase={selectCase} />
           {selected ? (
             <CaseDetail emergency={selected} />
           ) : (
             <div className="empty">
-              <span className="empty__radar" />
-              <h2>Desk unlocked</h2>
-              <p>Waiting for the next ambulance report.</p>
+              <h2>Select a patient or wait for the next ambulance</h2>
+              <p>Statuses: CREATED → EN_ROUTE → ARRIVED → IN_TREATMENT → COMPLETED</p>
             </div>
           )}
         </main>
       </div>
-
-      <RfidPanel />
     </div>
   );
 }

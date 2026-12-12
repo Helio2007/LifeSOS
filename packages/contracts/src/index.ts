@@ -19,7 +19,9 @@ export {
 
 export {
   STAFF_ROLES,
+  API_CLIENTS,
   type StaffRole,
+  type ApiClient,
   type RfidVerifyRequest,
   type RfidVerifyResponse,
 } from "./rfid";

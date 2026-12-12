@@ -15,7 +15,11 @@
     },
     "token": {
       "type": "string",
-      "description": "Short-lived staff token issued after card verification."
-    }
+      "description": "JWT with role claim. Issued after card verification."
+    },
+    "initials": { "type": "string" },
+    "zoneCode": { "type": ["string", "null"] },
+    "zoneName": { "type": ["string", "null"] },
+    "displayRole": { "type": "string" }
   }
 }

@@ -18,6 +18,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import al.lifesos.rfid.RfidException;
 import al.lifesos.rfid.RfidService;
 import al.lifesos.rfid.RfidVerifyResponse;
+import al.lifesos.security.JwtService;
 
 @Testcontainers(disabledWithoutDocker = true)
 class RfidVerifyIT {
@@ -30,6 +31,7 @@ class RfidVerifyIT {
 
 	private RfidService rfid;
 	private JdbcTemplate jdbc;
+	private JwtService jwt;
 
 	@BeforeEach
 	void setUp() {
@@ -38,19 +40,62 @@ class RfidVerifyIT {
 				POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
 		Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate();
 		jdbc = new JdbcTemplate(ds);
-		rfid = new RfidService(jdbc);
+		jwt = new JwtService("lifesos-demo-hmac-not-for-production-use-32", 3600);
+		rfid = new RfidService(jdbc, jwt);
 	}
 
 	@Test
-	void seededHeadDoctorCardUnlocksAsPhysician() {
-		RfidVerifyResponse session = rfid.verify("04:a1:b2:c3:d4");
+	void physicalHeadDoctorCardUnlocksDesktopWithRoom() {
+		RfidVerifyResponse session = rfid.verify("0031363844", "DESKTOP");
 		assertThat(session.name()).isEqualTo("Elira Hoxha");
 		assertThat(session.role()).isEqualTo("PHYSICIAN");
+		assertThat(session.displayRole()).isEqualTo("Head doctor");
+		assertThat(session.initials()).isEqualTo("EH");
+		assertThat(session.zoneCode()).isEqualTo("ER-A");
 		assertThat(session.staffId()).isEqualTo("10000000-0000-0000-0000-000000000002");
-		assertThat(session.token()).startsWith("rfid-");
+		assertThat(jwt.parse(session.token()).role()).isEqualTo("HEAD_DOCTOR");
 		assertThat(jdbc.queryForObject(
 				"SELECT count(*) FROM audit_logs WHERE action = 'RFID_SCAN' AND success = true",
 				Long.class)).isGreaterThanOrEqualTo(1L);
+	}
+
+	@Test
+	void adminCardIsRejectedOnDesktop() {
+		assertThatThrownBy(() -> rfid.verify("0029528836", "DESKTOP"))
+				.isInstanceOf(RfidException.class)
+				.satisfies(error -> {
+					RfidException ex = (RfidException) error;
+					assertThat(ex.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
+					assertThat(ex.getCode()).isEqualTo("WRONG_APP");
+					assertThat(ex.getMessage()).contains("ER terminal");
+				});
+	}
+
+	@Test
+	void doctorCardIsRejectedOnCommandCenter() {
+		assertThatThrownBy(() -> rfid.verify("0030905092", "WEB"))
+				.isInstanceOf(RfidException.class)
+				.extracting(error -> ((RfidException) error).getCode())
+				.isEqualTo("WRONG_APP");
+	}
+
+	@Test
+	void unknownCardIsRejected() {
+		assertThatThrownBy(() -> rfid.verify("04FFFFFFFF", "DESKTOP"))
+				.isInstanceOf(RfidException.class)
+				.satisfies(error -> {
+					RfidException ex = (RfidException) error;
+					assertThat(ex.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+					assertThat(ex.getCode()).isEqualTo("UNKNOWN_UID");
+				});
+	}
+
+	@Test
+	void inactiveCardIsRejected() {
+		assertThatThrownBy(() -> rfid.verify("04AAA00001", "DESKTOP"))
+				.isInstanceOf(RfidException.class)
+				.extracting(error -> ((RfidException) error).getCode())
+				.isEqualTo("CARD_INACTIVE");
 	}
 
 	@Test

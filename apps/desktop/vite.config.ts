@@ -19,6 +19,10 @@ export default defineConfig({
         __dirname,
         "../../packages/contracts/src/index.ts",
       ),
+      "@lifesos/tokens": path.resolve(
+        __dirname,
+        "../../packages/design-tokens/tokens.css",
+      ),
     },
   },
   build: {

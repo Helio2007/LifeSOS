@@ -15,13 +15,17 @@ import type {
 import { WS_EVENTS } from "@lifesos/contracts";
 import { api, USE_MOCK } from "../api/client";
 import type { BindTarget, DemoCard } from "../api/http";
+import type { ErRoomView } from "../api/rooms";
 import { ApiError, DEMO_RFID_CARDS } from "../mock/inProcessApi";
 import { playAlertSound, stopAlertSound, unlockAudio } from "../audio/alertSound";
+import { prefersReducedMotion } from "../staff/identity";
 
 interface ErContextValue {
   staff: RfidVerifyResponse | null;
+  pendingStaff: RfidVerifyResponse | null;
   locked: boolean;
   emergencies: Emergency[];
+  rooms: ErRoomView[];
   selectedId: string | null;
   pendingAlert: Emergency | null;
   rfidError: string | null;
@@ -45,9 +49,16 @@ interface ErContextValue {
 
 const ErContext = createContext<ErContextValue | null>(null);
 
+async function pause(ms: number) {
+  if (prefersReducedMotion()) return;
+  await new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
 export function ErProvider({ children }: { children: ReactNode }) {
   const [staff, setStaff] = useState<RfidVerifyResponse | null>(null);
+  const [pendingStaff, setPendingStaff] = useState<RfidVerifyResponse | null>(null);
   const [emergencies, setEmergencies] = useState<Emergency[]>([]);
+  const [rooms, setRooms] = useState<ErRoomView[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingAlert, setPendingAlert] = useState<Emergency | null>(null);
   const [rfidError, setRfidError] = useState<string | null>(null);
@@ -77,16 +88,7 @@ export function ErProvider({ children }: { children: ReactNode }) {
         playAlertSound();
       }
     });
-    void api.listEmergencies().then((list) => {
-      setEmergencies(list);
-    });
-    const timer = window.setTimeout(() => {
-      void api.simulateAmbulanceReport();
-    }, 2800);
-    return () => {
-      unsubscribe();
-      window.clearTimeout(timer);
-    };
+    return () => unsubscribe();
   }, [upsert]);
 
   useEffect(() => {
@@ -104,28 +106,50 @@ export function ErProvider({ children }: { children: ReactNode }) {
       });
   }, []);
 
-  const verifyRfid = useCallback(async (uid: string) => {
-    setLastUid(uid);
-    setUnknownUid(null);
-    setRfidBusy(true);
-    setRfidError(null);
-    try {
-      await unlockAudio();
-      const next = await api.verifyRfid({ uid });
-      setStaff(next);
-      setUnknownUid(null);
-    } catch (error) {
-      setStaff(null);
-      const apiError = error instanceof ApiError ? error : null;
-      const message = apiError?.message ?? "RFID verify failed";
-      setRfidError(message);
-      if (apiError?.details.error === "UNKNOWN_UID" && apiError.details.uid) {
-        setUnknownUid(apiError.details.uid);
-      }
-    } finally {
-      setRfidBusy(false);
+  const loadDesk = useCallback(async (token: string) => {
+    const [cases, roomRows] = await Promise.all([
+      api.listEmergencies(token),
+      api.listRooms(token).catch(() => [] as ErRoomView[]),
+    ]);
+    setEmergencies(cases);
+    setRooms(roomRows);
+    const incoming = cases.find((item) => item.status === "CREATED" || item.status === "EN_ROUTE");
+    if (incoming) {
+      setPendingAlert((current) => current ?? incoming);
+      setSelectedId((current) => current ?? incoming.id);
     }
   }, []);
+
+  const verifyRfid = useCallback(
+    async (uid: string) => {
+      setLastUid(uid);
+      setUnknownUid(null);
+      setRfidBusy(true);
+      setRfidError(null);
+      setPendingStaff(null);
+      try {
+        await unlockAudio();
+        const next = await api.verifyRfid({ uid, client: "DESKTOP" });
+        setPendingStaff(next);
+        await pause(700);
+        setStaff(next);
+        setUnknownUid(null);
+        await loadDesk(next.token);
+      } catch (error) {
+        setStaff(null);
+        setPendingStaff(null);
+        const apiError = error instanceof ApiError ? error : null;
+        const message = apiError?.message ?? "RFID verify failed";
+        setRfidError(message);
+        if (apiError?.details.error === "UNKNOWN_UID" && apiError.details.uid) {
+          setUnknownUid(apiError.details.uid);
+        }
+      } finally {
+        setRfidBusy(false);
+      }
+    },
+    [loadDesk],
+  );
 
   const bindRfid = useCallback(
     async (username: string) => {
@@ -135,10 +159,13 @@ export function ErProvider({ children }: { children: ReactNode }) {
       try {
         await unlockAudio();
         const next = await api.bindRfid(unknownUid, username);
+        setPendingStaff(next);
+        await pause(700);
         setStaff(next);
         setUnknownUid(null);
         const cards = await api.demoCards();
         setDemoCards(cards);
+        await loadDesk(next.token);
       } catch (error) {
         const message = error instanceof ApiError ? error.message : "RFID bind failed";
         setRfidError(message);
@@ -146,14 +173,16 @@ export function ErProvider({ children }: { children: ReactNode }) {
         setRfidBusy(false);
       }
     },
-    [unknownUid],
+    [loadDesk, unknownUid],
   );
 
   const lockDesk = useCallback(() => {
     stopAlertSound();
     setStaff(null);
+    setPendingStaff(null);
     setRfidError(null);
     setUnknownUid(null);
+    setRooms([]);
   }, []);
 
   const selectCase = useCallback((id: string) => {
@@ -215,8 +244,10 @@ export function ErProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ErContextValue>(
     () => ({
       staff,
+      pendingStaff,
       locked: !staff,
       emergencies,
+      rooms,
       selectedId,
       pendingAlert,
       rfidError,
@@ -239,7 +270,9 @@ export function ErProvider({ children }: { children: ReactNode }) {
     }),
     [
       staff,
+      pendingStaff,
       emergencies,
+      rooms,
       selectedId,
       pendingAlert,
       rfidError,

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useEr } from "../state/ErSession";
+import { staffHeadline } from "../staff/identity";
 import { RfidCards } from "./RfidCards";
 
 export function LockScreen() {
   const {
+    pendingStaff,
     emergencies,
     rfidError,
     rfidBusy,
@@ -12,47 +14,68 @@ export function LockScreen() {
     usingBackend,
     bindTargets,
     bindRfid,
-    simulateIncoming,
   } = useEr();
   const [clock, setClock] = useState(() => new Date());
-  const waiting = emergencies.length;
+  const waiting = emergencies.filter(
+    (item) => item.status === "CREATED" || item.status === "EN_ROUTE",
+  ).length;
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, []);
 
+  const phase = pendingStaff ? "ok" : rfidError ? "err" : rfidBusy ? "scan" : "idle";
+
   return (
-    <div className="lock">
+    <div className={`lock lock--${phase}`}>
       <div className="lock__panel">
         <p className="eyebrow">LifeSOS · ER Terminal</p>
-        <h1>Terminal locked</h1>
-        <p className="lede">
-          Scan a staff RFID card to sign in. Case details stay hidden until the
-          desk is unlocked.
-        </p>
         <p className="lock__clock">{clock.toLocaleTimeString()}</p>
-        <p className="lock__wait">
-          {waiting === 0
-            ? "No cases on the desk"
-            : `${waiting} case${waiting === 1 ? "" : "s"} waiting — scan to view`}
-        </p>
+
+        <div className="scan" aria-hidden={phase === "ok"}>
+          <span className={`scan__ring ${phase === "scan" ? "scan__ring--live" : ""}`} />
+          <span className="scan__card">RFID</span>
+        </div>
+
+        {pendingStaff ? (
+          <>
+            <p className="lock__kicker lock__kicker--ok">Signed in</p>
+            <h1>{staffHeadline(pendingStaff)}</h1>
+            <p className="lede">Opening {pendingStaff.zoneName ?? "the ER desk"}…</p>
+          </>
+        ) : rfidError ? (
+          <>
+            <p className="lock__kicker lock__kicker--err">Access denied</p>
+            <h1>Card not accepted</h1>
+            <p className="error lock__error">{rfidError}</p>
+            <p className="lede">Nobody was signed in. Scan a doctor card for this terminal.</p>
+          </>
+        ) : (
+          <>
+            <h1>Scan your card</h1>
+            <p className="lede">
+              Hold the RFID card to the reader. Critical cases stay hidden until a doctor unlocks
+              this desk.
+            </p>
+            <p className="lock__wait">
+              {waiting === 0
+                ? "Desk clear"
+                : `${waiting} incoming case${waiting === 1 ? "" : "s"} — scan to view`}
+            </p>
+          </>
+        )}
+
         <p className="hint">
-          USB reader: tap a card (keyboard wedge, UID + Enter)
+          USB reader types the UID
           {lastUid ? ` · last ${lastUid.toUpperCase()}` : ""}
           {rfidBusy ? " · verifying…" : ""}
+          {usingBackend ? " · Spring Boot" : " · mock cards"}
         </p>
-        <p className="hint">
-          {usingBackend
-            ? "Verifying against PostgreSQL via Spring Boot"
-            : "Spring Boot not reached — using in-process mock cards"}
-        </p>
-        {rfidError ? <p className="error">{rfidError}</p> : null}
+
         {unknownUid && bindTargets.length > 0 ? (
           <div className="lock__bind">
-            <p className="hint">
-              Bind this reader card to a demo ER user (school prototype only):
-            </p>
+            <p className="hint">Unknown card {unknownUid}. Bind it to an ER doctor:</p>
             <div className="rfid__cards">
               {bindTargets.map((target) => (
                 <button
@@ -69,10 +92,11 @@ export function LockScreen() {
             </div>
           </div>
         ) : null}
-        <RfidCards />
-        <button type="button" className="btn btn--ghost lock__sim" onClick={() => void simulateIncoming()}>
-          Simulate ambulance report
-        </button>
+
+        <details className="lock__demo">
+          <summary>Demo cards (no reader)</summary>
+          <RfidCards />
+        </details>
       </div>
     </div>
   );

@@ -1,4 +1,12 @@
 package al.lifesos.rfid;
 
-public record RfidVerifyResponse(String staffId, String name, String role, String token) {
+public record RfidVerifyResponse(
+		String staffId,
+		String name,
+		String role,
+		String token,
+		String initials,
+		String zoneCode,
+		String zoneName,
+		String displayRole) {
 }

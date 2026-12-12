@@ -3,6 +3,7 @@ package al.lifesos.rfid;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -11,13 +12,17 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import al.lifesos.security.JwtService;
+
 @Service
 public class RfidService {
 
 	private final JdbcTemplate jdbc;
+	private final JwtService jwt;
 
-	public RfidService(JdbcTemplate jdbc) {
+	public RfidService(JdbcTemplate jdbc, JwtService jwt) {
 		this.jdbc = jdbc;
+		this.jwt = jwt;
 	}
 
 	public List<RfidDemoCard> demoCards() {
@@ -42,9 +47,9 @@ public class RfidService {
 						SELECT username, first_name, last_name, role
 						FROM users
 						WHERE status = 'ACTIVE'
-						  AND role IN ('HEAD_DOCTOR', 'DOCTOR', 'ADMIN')
+						  AND role IN ('HEAD_DOCTOR', 'DOCTOR')
 						ORDER BY
-						  CASE role WHEN 'HEAD_DOCTOR' THEN 0 WHEN 'DOCTOR' THEN 1 ELSE 2 END,
+						  CASE role WHEN 'HEAD_DOCTOR' THEN 0 ELSE 1 END,
 						  last_name
 						""",
 				(rs, rowNum) -> new RfidBindTarget(
@@ -55,6 +60,11 @@ public class RfidService {
 
 	@Transactional
 	public RfidVerifyResponse verify(String rawUid) {
+		return verify(rawUid, null);
+	}
+
+	@Transactional
+	public RfidVerifyResponse verify(String rawUid, String client) {
 		String uid = RfidUid.normalize(rawUid);
 		if (!RfidUid.valid(uid)) {
 			auditDenied(null, uid, "UID format invalid");
@@ -76,7 +86,7 @@ public class RfidService {
 		if (rows.isEmpty()) {
 			auditDenied(null, uid, "Unknown UID");
 			throw new RfidException(HttpStatus.UNAUTHORIZED, "UNKNOWN_UID", uid,
-					"Unknown RFID card " + uid + ". Bind it to an ER staff member to use this reader.");
+					"Unknown RFID card. This card is not linked to anyone.");
 		}
 
 		Map<String, Object> row = rows.get(0);
@@ -84,11 +94,12 @@ public class RfidService {
 		String userStatus = String.valueOf(row.get("user_status"));
 		Object expiresAt = row.get("expires_at");
 		UUID userId = asUuid(row.get("user_id"));
+		String dbRole = String.valueOf(row.get("role"));
 
 		if (!"ACTIVE".equals(cardStatus)) {
 			auditDenied(userId, uid, "Card " + cardStatus);
 			throw new RfidException(HttpStatus.UNAUTHORIZED, "CARD_" + cardStatus, uid,
-					"RFID card is " + cardStatus.toLowerCase());
+					"RFID card is " + cardStatus.toLowerCase(Locale.ROOT) + ". Nobody was signed in.");
 		}
 		Instant expires = instantOf(expiresAt);
 		if (expires != null && expires.isBefore(Instant.now())) {
@@ -100,8 +111,13 @@ public class RfidService {
 			throw new RfidException(HttpStatus.UNAUTHORIZED, "USER_INACTIVE", uid, "Staff account is inactive");
 		}
 
+		String app = client == null ? "" : client.strip().toUpperCase(Locale.ROOT);
+		if (!app.isEmpty()) {
+			enforceClient(app, dbRole, userId, uid);
+		}
+
 		jdbc.update("UPDATE rfid_cards SET last_used_at = now() WHERE uid = ?", uid);
-		auditScan(userId, uid);
+		auditScan(userId, uid, app);
 		return session(row);
 	}
 
@@ -162,18 +178,114 @@ public class RfidService {
 					uid, userId);
 		}
 
-		return verify(uid);
+		return verify(uid, null);
+	}
+
+	private void enforceClient(String app, String dbRole, UUID userId, String uid) {
+		switch (app) {
+			case "DESKTOP" -> {
+				if ("ADMIN".equals(dbRole)) {
+					auditDenied(userId, uid, "Admin card on ER terminal");
+					throw new RfidException(HttpStatus.FORBIDDEN, "WRONG_APP", uid,
+							"This card has no access to the ER terminal");
+				}
+				if ("PARAMEDIC".equals(dbRole)) {
+					auditDenied(userId, uid, "Paramedic card on ER terminal");
+					throw new RfidException(HttpStatus.FORBIDDEN, "WRONG_APP", uid,
+							"This card has no access to the ER terminal");
+				}
+				if (!"DOCTOR".equals(dbRole) && !"HEAD_DOCTOR".equals(dbRole)) {
+					auditDenied(userId, uid, "Role " + dbRole + " on ER terminal");
+					throw new RfidException(HttpStatus.FORBIDDEN, "WRONG_APP", uid,
+							"This card has no access to the ER terminal");
+				}
+			}
+			case "WEB" -> {
+				if (!"ADMIN".equals(dbRole)) {
+					auditDenied(userId, uid, dbRole + " card on Command Center");
+					throw new RfidException(HttpStatus.FORBIDDEN, "WRONG_APP", uid,
+							"This card has no access to the Command Center");
+				}
+			}
+			case "MOBILE" -> {
+				if (!"PARAMEDIC".equals(dbRole)) {
+					auditDenied(userId, uid, dbRole + " card on mobile");
+					throw new RfidException(HttpStatus.FORBIDDEN, "WRONG_APP", uid,
+							"This card has no access to the paramedic app");
+				}
+				Integer onShift = jdbc.queryForObject(
+						"""
+								SELECT count(*) FROM work_schedules
+								WHERE user_id = ? AND status = 'SCHEDULED'
+								  AND start_time <= now() AND now() < end_time
+								""",
+						Integer.class, userId);
+				if (onShift == null || onShift == 0) {
+					auditDenied(userId, uid, "Paramedic outside shift");
+					throw new RfidException(HttpStatus.FORBIDDEN, "OUTSIDE_SHIFT", uid,
+							"Login allowed only during a scheduled shift");
+				}
+			}
+			default -> {
+				auditDenied(userId, uid, "Unknown client " + app);
+				throw new RfidException(HttpStatus.BAD_REQUEST, "INVALID_CLIENT", uid,
+						"Unknown client. Use DESKTOP, WEB or MOBILE.");
+			}
+		}
 	}
 
 	private RfidVerifyResponse session(Map<String, Object> row) {
 		UUID userId = asUuid(row.get("user_id"));
-		String name = row.get("first_name") + " " + row.get("last_name");
+		String first = String.valueOf(row.get("first_name"));
+		String last = String.valueOf(row.get("last_name"));
+		String name = first + " " + last;
 		String dbRole = String.valueOf(row.get("role"));
+		Map<String, Object> zone = lookupZone(userId, dbRole);
+		String zoneCode = zone == null ? null : String.valueOf(zone.get("code"));
+		String zoneName = zone == null ? null : String.valueOf(zone.get("name"));
 		return new RfidVerifyResponse(
 				userId.toString(),
 				name,
 				contractRole(dbRole),
-				"rfid-" + userId + "-" + System.currentTimeMillis());
+				jwt.issue(userId, dbRole, name),
+				initials(first, last),
+				zoneCode,
+				zoneName,
+				displayRole(dbRole));
+	}
+
+	private Map<String, Object> lookupZone(UUID userId, String dbRole) {
+		if ("HEAD_DOCTOR".equals(dbRole)) {
+			List<Map<String, Object>> zones = jdbc.queryForList(
+					"SELECT code, name FROM hospital_zones WHERE head_doctor_id = ? ORDER BY code", userId);
+			return zones.isEmpty() ? null : zones.get(0);
+		}
+		List<Map<String, Object>> assigned = jdbc.queryForList(
+				"""
+						SELECT z.code, z.name
+						FROM zone_staff s
+						JOIN hospital_zones z ON z.id = s.zone_id
+						WHERE s.user_id = ?
+						ORDER BY z.code
+						""",
+				userId);
+		return assigned.isEmpty() ? null : assigned.get(0);
+	}
+
+	private static String initials(String first, String last) {
+		String a = first == null || first.isBlank() ? "" : first.substring(0, 1);
+		String b = last == null || last.isBlank() ? "" : last.substring(0, 1);
+		return (a + b).toUpperCase(Locale.ROOT);
+	}
+
+	private static String displayRole(String dbRole) {
+		return switch (dbRole) {
+			case "HEAD_DOCTOR" -> "Head doctor";
+			case "DOCTOR" -> "Doctor";
+			case "ADMIN" -> "Admin";
+			case "PARAMEDIC" -> "Paramedic";
+			default -> dbRole;
+		};
 	}
 
 	private static String contractRole(String dbRole) {
@@ -185,14 +297,14 @@ public class RfidService {
 		};
 	}
 
-	private void auditScan(UUID userId, String uid) {
+	private void auditScan(UUID userId, String uid, String client) {
 		jdbc.update(
 				"""
 						INSERT INTO audit_logs
 						  (performed_by, auth_method, action, entity_type, entity_id, new_value, success, device_info, details)
-						VALUES (?, 'RFID', 'RFID_SCAN', 'user', ?, ?::jsonb, true, 'er-desktop', 'RFID unlock')
+						VALUES (?, 'RFID', 'RFID_SCAN', 'user', ?, ?::jsonb, true, ?, 'RFID unlock')
 						""",
-				userId, userId, uidJson(uid));
+				userId, userId, uidJson(uid), client.isBlank() ? "er-desktop" : client.toLowerCase(Locale.ROOT));
 	}
 
 	private void auditDenied(UUID userId, String uid, String details) {

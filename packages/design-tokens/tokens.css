@@ -1,0 +1,44 @@
+:root {
+  color-scheme: dark;
+  --ls-bg: #070b10;
+  --ls-bg-raise: #0e1620;
+  --ls-bg-panel: #121c28;
+  --ls-line: #2a3d52;
+  --ls-text: #f3f7fb;
+  --ls-muted: #93a8bc;
+  --ls-critical: #ff2d2d;
+  --ls-critical-deep: #7a101c;
+  --ls-warning: #f0b429;
+  --ls-stable: #3ee0b0;
+  --ls-info: #7ad3ff;
+  --ls-focus: #7ad3ff;
+  --ls-space-1: 0.25rem;
+  --ls-space-2: 0.5rem;
+  --ls-space-3: 0.75rem;
+  --ls-space-4: 1rem;
+  --ls-space-5: 1.5rem;
+  --ls-space-6: 2rem;
+  --ls-radius: 8px;
+  --ls-radius-sm: 4px;
+  --ls-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --ls-type-xs: 0.75rem;
+  --ls-type-sm: 0.9rem;
+  --ls-type-md: 1.05rem;
+  --ls-type-lg: 1.45rem;
+  --ls-type-xl: 2rem;
+  --ls-type-hero: 2.6rem;
+  --ls-motion: 160ms;
+  --ls-motion-slow: 280ms;
+  --ls-font: "Segoe UI", "Trebuchet MS", "Avenir Next", sans-serif;
+  --ls-mono: "Cascadia Mono", "SF Mono", "Consolas", monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

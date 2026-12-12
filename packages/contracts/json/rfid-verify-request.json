@@ -11,6 +11,11 @@
       "type": "string",
       "minLength": 4,
       "description": "UID as reported by the USB reader (keyboard wedge, typically hex)."
+    },
+    "client": {
+      "type": "string",
+      "enum": ["DESKTOP", "WEB", "MOBILE"],
+      "description": "Which LifeSOS app is verifying the card. Desktop allows DOCTOR/HEAD_DOCTOR only."
     }
   }
 }

@@ -69,19 +69,27 @@ Content-Type: application/json
 Request (`packages/contracts/json/rfid-verify-request.json`):
 
 ```json
-{ "uid": "04A1B2C3" }
+{ "uid": "0031363844", "client": "DESKTOP" }
 ```
+
+`client` is optional for older callers. Desktop sends `DESKTOP` (doctors only). Command Center sends `WEB` (admin only). Mobile sends `MOBILE` (paramedic on shift only).
 
 Success (`packages/contracts/json/rfid-verify-response.json`):
 
 ```json
 {
-  "staffId": "staff-elira",
-  "name": "Dr. Elira Hoxha",
+  "staffId": "10000000-0000-0000-0000-000000000002",
+  "name": "Elira Hoxha",
   "role": "PHYSICIAN",
-  "token": "…"
+  "token": "eyJ…",
+  "initials": "EH",
+  "zoneCode": "ER-A",
+  "zoneName": "Salla e Urgjencës A",
+  "displayRole": "Head doctor"
 }
 ```
+
+`token` is a JWT with a `role` claim (`DOCTOR` / `HEAD_DOCTOR` / `ADMIN` / `PARAMEDIC`). Extra fields are additive. `role` stays `PHYSICIAN` for doctors so existing clients keep working.
 
 Unknown UID → `401` or `404` with no staff token. The ER terminal uses this response as the **session**: identity, role, and token. There is no username/password path on the desk. Until a successful verify, the UI stays on a lock screen and must not show patient/case details (Flash Alert may only say that a case arrived).
 
