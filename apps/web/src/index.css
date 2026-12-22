@@ -78,6 +78,7 @@ h3 {
   overflow: hidden;
   border: 1px solid var(--ls-line, #1e3344);
   border-radius: 10px;
+  box-shadow: var(--ls-shadow);
 }
 
 .command__map .ls-live-map,
@@ -231,6 +232,7 @@ h3 {
   padding: 1rem 1.4rem;
   border-bottom: 1px solid var(--ls-line);
   background: var(--ls-bg-raise);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
 }
 
 .who {
@@ -250,7 +252,7 @@ h3 {
 }
 
 .btn {
-  background: transparent;
+  background: var(--ls-bg-elev, #173044);
   border: 1px solid var(--ls-line);
   padding: 0.45rem 0.8rem;
   border-radius: var(--ls-radius-sm);
@@ -274,6 +276,15 @@ h3 {
   border: 1px solid var(--ls-line);
   border-radius: var(--ls-radius);
   padding: 0.85rem;
+  box-shadow: var(--ls-shadow-bed);
+  transition:
+    transform var(--ls-motion-hover) var(--ls-ease),
+    box-shadow var(--ls-motion-hover) var(--ls-ease);
+}
+
+.card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--ls-shadow);
 }
 
 .card h3 {

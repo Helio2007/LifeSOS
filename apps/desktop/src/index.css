@@ -672,6 +672,20 @@ main {
   border: 2px solid var(--accent);
   padding: 1.6rem;
   text-align: center;
+  border-radius: var(--ls-radius);
+  box-shadow: var(--ls-shadow);
+  animation: flash-in var(--ls-motion-panel) var(--ls-spring);
+}
+
+@keyframes flash-in {
+  from {
+    transform: translateY(0.8rem);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
 }
 
 .flash__kicker {

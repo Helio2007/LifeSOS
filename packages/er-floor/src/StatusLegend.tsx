@@ -2,20 +2,22 @@ export function StatusLegend() {
   return (
     <p className="ls-legend">
       <span>
-        <i style={{ background: "var(--ls-available)" }} /> Available
+        <i className="ls-swatch ls-swatch--available" /> Available
       </span>
       <span>
-        <i style={{ background: "var(--ls-critical)" }} /> Occupied · critical
+        <i className="ls-swatch ls-swatch--critical" /> Occupied · critical
       </span>
       <span>
-        <i style={{ background: "var(--ls-urgent)" }} /> Occupied · urgent
+        <i className="ls-swatch ls-swatch--urgent" /> Occupied · urgent
       </span>
       <span>
-        <i style={{ background: "var(--ls-stable)" }} /> Occupied · stable
+        <i className="ls-swatch ls-swatch--stable" /> Occupied · stable
       </span>
       <span>
-        <i style={{ background: "repeating-linear-gradient(45deg,#f0b429 0 4px,#7a5a10 4px 8px)" }} /> Needs
-        cleaning
+        <i className="ls-swatch ls-swatch--cleaning" /> Needs cleaning
+      </span>
+      <span>
+        <i className="ls-swatch ls-swatch--reserved" /> Reserved
       </span>
     </p>
   );

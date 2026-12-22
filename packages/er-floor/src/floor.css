@@ -114,6 +114,7 @@
   border-radius: var(--ls-radius-sm);
   padding: 0.4rem 0.65rem;
   cursor: pointer;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .ls-bar button[aria-pressed="true"] {
@@ -157,6 +158,7 @@
   width: 320px;
   border-right: 0;
   border-left: 1px solid var(--ls-line);
+  box-shadow: -18px 0 40px rgba(0, 0, 0, 0.22);
   animation: ls-panel-in var(--ls-motion-panel) var(--ls-spring);
 }
 
@@ -167,6 +169,7 @@
   height: 100%;
   overflow: hidden;
   background: var(--ls-floor);
+  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.35);
 }
 
 .ls-map {
@@ -175,14 +178,79 @@
   height: 100%;
 }
 
+.ls-floor-base {
+  fill: var(--ls-floor);
+}
+
+.ls-corridor {
+  fill: var(--ls-corridor);
+}
+
+.ls-corridor__label {
+  fill: var(--ls-muted);
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  font-family: var(--ls-font);
+  opacity: 0.55;
+}
+
+.ls-room__shadow {
+  fill: rgba(0, 0, 0, 0.28);
+}
+
+.ls-room__slab {
+  fill: #15202c;
+  stroke: none;
+}
+
+.ls-room__fill {
+  fill: var(--ls-zone);
+}
+
+.ls-room__wall {
+  fill: var(--ls-wall);
+}
+
+.ls-room__door {
+  fill: var(--ls-corridor);
+}
+
+.ls-room__door-sill {
+  fill: #8aa0b4;
+  opacity: 0.7;
+}
+
+.ls-room__plaque {
+  fill: var(--ls-bg-panel);
+  stroke: var(--ls-line);
+  stroke-width: 1;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.28));
+}
+
+.ls-room__code {
+  fill: var(--ls-text);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  font-family: var(--ls-font);
+}
+
+.ls-room__name {
+  fill: var(--ls-muted);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+}
+
+.ls-room__head {
+  fill: var(--ls-muted);
+  font-size: 11px;
+  font-family: var(--ls-font);
+}
+
 .ls-bed {
   cursor: pointer;
   outline: none;
-}
-
-.ls-bed:hover,
-.ls-bed:focus-visible {
-  filter: drop-shadow(0 0 8px rgba(122, 211, 255, 0.45));
 }
 
 .ls-bed:focus-visible {
@@ -193,6 +261,17 @@
 .ls-bed svg {
   overflow: visible;
   filter: drop-shadow(var(--ls-shadow-bed));
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform var(--ls-motion-hover) var(--ls-ease),
+    filter var(--ls-motion-hover) var(--ls-ease);
+}
+
+.ls-bed:hover svg,
+.ls-bed:focus-visible svg {
+  transform: translateY(-3px) scale(1.05);
+  filter: drop-shadow(var(--ls-shadow-lift));
 }
 
 .ls-bed__halo {
@@ -206,22 +285,57 @@
   animation: ls-ripple var(--ls-motion-state) var(--ls-ease);
 }
 
+.ls-bed__caster {
+  fill: #1a2430;
+  stroke: #4a5d70;
+  stroke-width: 0.8;
+}
+
+.ls-bed__shadow {
+  fill: rgba(0, 0, 0, 0.35);
+}
+
+.ls-bed__frame,
+.ls-bed__rail,
+.ls-bed__headboard,
+.ls-bed__footboard {
+  fill: #3d5164;
+  stroke: #6d8498;
+  stroke-width: 0.8;
+}
+
 .ls-bed__pillow {
-  fill: #4a6074;
+  fill: #5a7388;
+  stroke: #8aa0b4;
+  stroke-width: 0.7;
+}
+
+.ls-bed__pillow-crease {
+  fill: rgba(8, 14, 22, 0.22);
+}
+
+.ls-bed__fill {
+  fill: #1c2a38;
+  stroke: #4a6074;
 }
 
 .ls-bed--available .ls-bed__fill {
-  fill: rgba(62, 224, 176, 0.16);
+  fill: rgba(62, 224, 176, 0.22);
   stroke: var(--ls-available);
 }
 
 .ls-bed--available .ls-bed__pillow {
-  fill: rgba(62, 224, 176, 0.45);
+  fill: rgba(62, 224, 176, 0.55);
+  stroke: var(--ls-available);
+}
+
+.ls-bed--available .ls-bed__glow {
+  animation: ls-glow 2.8s var(--ls-ease) infinite;
 }
 
 .ls-bed--occupied .ls-bed__fill {
   fill: #1c2a38;
-  stroke: var(--ls-info);
+  stroke: var(--ls-muted);
 }
 
 .ls-bed--occupied.ls-bed--critical .ls-bed__fill {
@@ -242,22 +356,27 @@
 
 .ls-bed--occupied.ls-bed--critical .ls-bed__pillow {
   fill: var(--ls-critical);
+  stroke: #ff8a8a;
 }
 
 .ls-bed--occupied.ls-bed--urgent .ls-bed__pillow {
   fill: var(--ls-urgent);
+  stroke: #ffe08a;
 }
 
 .ls-bed--occupied.ls-bed--stable .ls-bed__pillow {
   fill: var(--ls-stable);
+  stroke: #9cf0d8;
 }
 
 .ls-bed--cleaning .ls-bed__fill {
+  fill: #2a220c;
   stroke: var(--ls-warning);
 }
 
 .ls-bed--cleaning .ls-bed__pillow {
   fill: var(--ls-warning);
+  stroke: #ffe08a;
 }
 
 .ls-bed--cleaning .ls-bed__initials {
@@ -266,12 +385,12 @@
 
 .ls-bed--reserved .ls-bed__fill {
   fill: #102033;
-  stroke: #3d9eff;
-  stroke-dasharray: 4 3;
+  stroke: var(--ls-reserved);
 }
 
 .ls-bed--reserved .ls-bed__pillow {
-  fill: #3d9eff;
+  fill: var(--ls-reserved);
+  stroke: #9ccfff;
 }
 
 .ls-bed--out_of_service {
@@ -283,7 +402,7 @@
 }
 
 .ls-bed--selected svg {
-  filter: drop-shadow(0 0 10px rgba(122, 211, 255, 0.55));
+  filter: drop-shadow(0 0 12px rgba(122, 211, 255, 0.55));
 }
 
 .ls-bed__initials {
@@ -315,7 +434,7 @@
   position: absolute;
   z-index: 6;
   min-width: 12rem;
-  padding: 0.55rem 0.65rem;
+  padding: 0.55rem 0.7rem;
   background: var(--ls-bg-panel);
   border: 1px solid var(--ls-line);
   border-radius: var(--ls-radius);
@@ -323,6 +442,35 @@
   pointer-events: none;
   font-size: 0.8rem;
   animation: ls-fade var(--ls-motion-hover) var(--ls-ease);
+}
+
+.ls-tip--critical {
+  border-color: var(--ls-critical);
+}
+
+.ls-tip--urgent {
+  border-color: var(--ls-urgent);
+}
+
+.ls-tip--stable {
+  border-color: var(--ls-stable);
+}
+
+.ls-tip__pri {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.ls-tip__pri--critical {
+  color: var(--ls-critical);
+}
+
+.ls-tip__pri--urgent {
+  color: var(--ls-urgent);
+}
+
+.ls-tip__pri--stable {
+  color: var(--ls-stable);
 }
 
 .ls-tip b {
@@ -355,6 +503,43 @@
   background: var(--ls-bg-panel);
   color: inherit;
   cursor: pointer;
+  transition:
+    transform var(--ls-motion-hover) var(--ls-ease),
+    box-shadow var(--ls-motion-hover) var(--ls-ease),
+    border-color var(--ls-motion-hover) var(--ls-ease);
+}
+
+.ls-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--ls-shadow-bed);
+}
+
+.ls-card__hit {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ls-card__hit:hover,
+.ls-card__hit:active {
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+
+.ls-card--warn {
+  border-color: var(--ls-critical);
+}
+
+.ls-warn {
+  color: var(--ls-critical);
+  font-weight: 700;
 }
 
 .ls-card--critical {
@@ -388,13 +573,41 @@
   margin: 0;
 }
 
-.ls-legend i {
+.ls-legend i,
+.ls-swatch {
   display: inline-block;
   width: 0.7rem;
   height: 0.7rem;
   margin-right: 0.3rem;
   border-radius: 2px;
   vertical-align: -1px;
+}
+
+.ls-swatch--available {
+  background: var(--ls-available);
+  box-shadow: 0 0 8px var(--ls-available);
+}
+
+.ls-swatch--critical {
+  background: var(--ls-critical);
+}
+
+.ls-swatch--urgent {
+  background: var(--ls-urgent);
+}
+
+.ls-swatch--stable {
+  background: var(--ls-stable);
+}
+
+.ls-swatch--cleaning {
+  background: repeating-linear-gradient(45deg, #f0b429 0 4px, #7a5a10 4px 8px);
+}
+
+.ls-swatch--reserved {
+  background: transparent;
+  border: 2px dashed var(--ls-reserved);
+  box-sizing: border-box;
 }
 
 .ls-note {
@@ -485,6 +698,16 @@
   }
 }
 
+@keyframes ls-glow {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 @keyframes ls-fade {
   from {
     opacity: 0;
@@ -507,7 +730,7 @@
 
 @keyframes ls-panel-in {
   from {
-    transform: translateX(1.1rem);
+    transform: translateX(1.6rem);
     opacity: 0;
   }
   to {
@@ -524,6 +747,33 @@
 
 [data-theme="light"] .ls-map-wrap {
   background: var(--ls-floor);
+  box-shadow: inset 0 0 60px rgba(16, 32, 51, 0.08);
+}
+
+[data-theme="light"] .ls-room__slab {
+  fill: #edf3f8;
+}
+
+[data-theme="light"] .ls-room__shadow {
+  fill: rgba(16, 32, 51, 0.08);
+}
+
+[data-theme="light"] .ls-bed__frame,
+[data-theme="light"] .ls-bed__rail,
+[data-theme="light"] .ls-bed__headboard,
+[data-theme="light"] .ls-bed__footboard {
+  fill: #c5d2de;
+  stroke: #8aa0b4;
+}
+
+[data-theme="light"] .ls-bed__caster {
+  fill: #8aa0b4;
+  stroke: #5a7388;
+}
+
+[data-theme="light"] .ls-bed__pillow {
+  fill: #dce6ee;
+  stroke: #8aa0b4;
 }
 
 [data-theme="light"] .ls-bar button,
@@ -627,6 +877,7 @@
   place-items: center;
   background: #173044;
   border: 1px solid var(--ls-line);
+  box-shadow: 0 0 0 3px rgba(122, 211, 255, 0.18);
   font-weight: 700;
   object-fit: cover;
 }
@@ -716,6 +967,10 @@
   cursor: pointer;
   display: grid;
   gap: 0.12rem;
+  transition:
+    transform var(--ls-motion-hover) var(--ls-ease),
+    box-shadow var(--ls-motion-hover) var(--ls-ease),
+    border-color var(--ls-motion-hover) var(--ls-ease);
 }
 
 .ls-doc__patient strong {
