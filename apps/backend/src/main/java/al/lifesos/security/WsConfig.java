@@ -10,9 +10,11 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
 
 import al.lifesos.er.ErAccess;
 
@@ -31,11 +33,13 @@ public class WsConfig implements WebSocketMessageBrokerConfigurer {
 	@Override
 	public void registerStompEndpoints(StompEndpointRegistry registry) {
 		registry.addEndpoint("/ws")
-				.setAllowedOrigins(
-						"http://127.0.0.1:5173",
-						"http://localhost:5173",
-						"http://127.0.0.1:5174",
-						"http://localhost:5174");
+				.setAllowedOriginPatterns("*", "file://*", "file://**", "null")
+				.setHandshakeHandler(new DefaultHandshakeHandler() {
+					@Override
+					protected boolean isValidOrigin(ServerHttpRequest request) {
+						return true;
+					}
+				});
 	}
 
 	@Override

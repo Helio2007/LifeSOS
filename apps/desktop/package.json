@@ -3,14 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "LifeSOS ER terminal — Electron + React",
+  "description": "LifeSOS ER Terminal — Electron + React",
+  "author": "LifeSOS",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
     "electron": "concurrently -k \"vite --host 127.0.0.1 --port 5173\" \"wait-on http://127.0.0.1:5173 && electron electron/main.cjs\"",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5173 --strictPort",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "icon": "python3 scripts/make-icon.py",
+    "dist:win": "python3 scripts/make-icon.py && vite build && electron-builder --win nsis portable --x64",
+    "dist:linux": "python3 scripts/make-icon.py && vite build && electron-builder --linux dir"
   },
   "dependencies": {
     "@lifesos/contracts": "*",
@@ -27,8 +31,71 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.0",
     "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
     "typescript": "^5.7.2",
     "vite": "^5.4.11",
     "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "al.lifesos.er-terminal",
+    "productName": "LifeSOS ER Terminal",
+    "copyright": "LifeSOS diploma prototype — fictional data",
+    "asar": true,
+    "electronVersion": "33.4.11",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "extraFiles": [
+      {
+        "from": "electron/lifesos.json",
+        "to": "lifesos.json"
+      }
+    ],
+    "win": {
+      "executableName": "LifeSOS ER Terminal",
+      "icon": "electron/icon.ico",
+      "signAndEditExecutable": false,
+      "signDlls": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "differentialPackage": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LifeSOS ER Terminal",
+      "uninstallDisplayName": "LifeSOS ER Terminal",
+      "artifactName": "LifeSOS-ER-Terminal-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "LifeSOS-ER-Terminal-portable.exe"
+    },
+    "linux": {
+      "executableName": "lifesos-er-terminal",
+      "icon": "electron/icon.png",
+      "target": [
+        "dir"
+      ],
+      "category": "Utility"
+    }
   }
 }

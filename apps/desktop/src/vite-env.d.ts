@@ -14,5 +14,8 @@ interface Window {
   lifesos?: {
     platform: string;
     mockMode: boolean;
+    apiBase?: string;
+    kiosk?: boolean;
+    fullscreen?: boolean;
   };
 }
