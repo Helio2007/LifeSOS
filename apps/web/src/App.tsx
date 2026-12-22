@@ -112,6 +112,7 @@ export default function App() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
   const [banners, setBanners] = useState<AnnouncementBanner[]>([]);
+  const [demoCards, setDemoCards] = useState<Array<{ uid: string; name: string; role: string }>>([]);
 
   const verify = useCallback(async (uid: string) => {
     setLastUid(uid);
@@ -139,6 +140,13 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }, []);
+
+  useEffect(() => {
+    void fetch(`${API}/api/rfid/demo-cards`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((rows: Array<{ uid: string; name: string; role: string }>) => setDemoCards(rows ?? []))
+      .catch(() => setDemoCards([]));
   }, []);
 
   const loadOverview = useCallback(
@@ -249,6 +257,22 @@ export default function App() {
               {lastUid ? ` · last ${lastUid.toUpperCase()}` : ""}
               {busy ? " · verifying…" : ""}
             </p>
+            {demoCards.length > 0 ? (
+              <div className="demo-cards">
+                {demoCards.map((card) => (
+                  <button
+                    key={card.uid}
+                    type="button"
+                    className="btn"
+                    disabled={busy}
+                    onClick={() => void verify(card.uid)}
+                  >
+                    {card.name}
+                    <span className="hint"> · {card.role}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
       ) : (
@@ -330,18 +354,20 @@ function CommandFloor({
     () => toAmbulanceMarkers(overview?.ambulances ?? []),
     [overview],
   );
-  const hospitalLat = overview?.hospital?.lat ?? 41.3342;
-  const hospitalLng = overview?.hospital?.lng ?? 19.8348;
+  const hospitalLat = Number(overview?.hospital?.lat ?? 41.3342);
+  const hospitalLng = Number(overview?.hospital?.lng ?? 19.8348);
 
   return (
     <div className="command">
-      <FloorErrorBoundary name="command-map">
-        <LiveMap
-          ambulances={ambulances}
-          hospitalLat={hospitalLat}
-          hospitalLng={hospitalLng}
-        />
-      </FloorErrorBoundary>
+      <div className="command__map">
+        <FloorErrorBoundary name="command-map">
+          <LiveMap
+            ambulances={ambulances}
+            hospitalLat={hospitalLat}
+            hospitalLng={hospitalLng}
+          />
+        </FloorErrorBoundary>
+      </div>
       <div className="command__panels">
         <FleetPanel ambulances={overview?.ambulances ?? []} token={token} onRefresh={onRefresh} />
         <BroadcastPanel token={token} onRefresh={onRefresh} />
@@ -354,6 +380,10 @@ function CommandFloor({
           cases={cases}
           role={role}
           showIncoming
+          showLiveMap={false}
+          ambulances={ambulances}
+          hospitalLat={hospitalLat}
+          hospitalLng={hospitalLng}
           onBedStatus={(bed) => {
             void fetch(`${API}/api/admin/beds/${bed.id}`, {
               method: "PATCH",

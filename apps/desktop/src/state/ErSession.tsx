@@ -295,9 +295,13 @@ export function ErProvider({ children }: { children: ReactNode }) {
         const payload = (event.payload ?? {}) as Record<string, unknown>;
         if (type === WS_EVENTS.EMERGENCY_CREATED && isHead) {
           const incoming = payload as unknown as Emergency;
-          if (incoming?.id && incoming.patient) {
+          if (incoming?.id) {
             setPendingAlert(incoming);
-            playAlertSound();
+            try {
+              playAlertSound();
+            } catch {
+              /* headless / autoplay policy — flash still shows */
+            }
           }
           void loadDesk(staff.token);
           return;

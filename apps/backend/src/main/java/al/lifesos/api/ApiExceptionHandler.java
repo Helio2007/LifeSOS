@@ -29,4 +29,15 @@ public class ApiExceptionHandler {
 		return ResponseEntity.status(ex.getStatus()).body(body);
 	}
 
+	@ExceptionHandler(IllegalStateException.class)
+	public ResponseEntity<Map<String, Object>> illegal(IllegalStateException ex) {
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("error", "DEMO_FAILED");
+		body.put("message", ex.getMessage());
+		if (ex.getCause() != null) {
+			body.put("cause", ex.getCause().getClass().getSimpleName() + ": " + ex.getCause().getMessage());
+		}
+		return ResponseEntity.status(500).body(body);
+	}
+
 }

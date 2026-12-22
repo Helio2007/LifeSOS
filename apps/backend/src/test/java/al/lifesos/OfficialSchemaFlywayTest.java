@@ -87,6 +87,31 @@ class OfficialSchemaFlywayTest {
 				"SELECT uid FROM rfid_cards WHERE user_id = '10000000-0000-0000-0000-000000000002' AND status = 'ACTIVE'",
 				String.class)).isEqualTo("0031363844");
 		assertThat(jdbc.queryForObject(
+				"SELECT uid FROM rfid_cards WHERE user_id = '10000000-0000-0000-0000-000000000004' AND status = 'ACTIVE'",
+				String.class)).isEqualTo("0030905092");
+		assertThat(jdbc.queryForObject(
+				"SELECT uid FROM rfid_cards WHERE user_id = '10000000-0000-0000-0000-000000000001' AND status = 'ACTIVE'",
+				String.class)).isEqualTo("0029528836");
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM rfid_cards WHERE user_id IS NULL", Long.class)).isZero();
+		assertThat(jdbc.queryForObject(
+				"""
+						SELECT count(*) FROM (
+						    SELECT user_id FROM rfid_cards
+						     WHERE status = 'ACTIVE'
+						     GROUP BY user_id
+						    HAVING count(*) > 1
+						) duplicates
+						""",
+				Long.class)).isZero();
+		assertThat(jdbc.queryForObject(
+				"""
+						SELECT count(*) FROM rfid_cards c
+						JOIN users u ON u.id = c.user_id
+						WHERE c.status = 'ACTIVE'
+						  AND c.uid IN ('0031363844', '0030905092', '0029528836')
+						""",
+				Long.class)).isEqualTo(3L);
+		assertThat(jdbc.queryForObject(
 				"SELECT head_doctor_id FROM hospital_zones WHERE code = 'ER-B'",
 				String.class)).isEqualTo("10000000-0000-0000-0000-000000000008");
 		assertThat(jdbc.queryForObject(

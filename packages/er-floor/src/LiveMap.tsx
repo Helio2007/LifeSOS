@@ -19,6 +19,8 @@ const COLORS: Record<string, string> = {
   CRITICAL: "#ff5d5d",
 };
 
+const mapsByEl = new WeakMap<HTMLElement, L.Map>();
+
 function dot(color: string) {
   return L.divIcon({
     className: "ls-pin",
@@ -26,6 +28,15 @@ function dot(color: string) {
     iconSize: [14, 14],
     iconAnchor: [7, 7],
   });
+}
+
+function addTiles(map: L.Map, compact: boolean) {
+  // OSM only — no vendor API key. Dark look is a CSS filter (Carto dark_all watermarks without a key).
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: compact ? "" : "&copy; OpenStreetMap",
+    maxZoom: 19,
+    className: "ls-map-tiles",
+  }).addTo(map);
 }
 
 export function toAmbulanceMarkers(
@@ -48,8 +59,8 @@ export function toAmbulanceMarkers(
       const lat = Number(row.lat ?? row.latitude);
       const lng = Number(row.lng ?? row.longitude);
       return {
-        id: row.id,
-        code: row.code ?? row.vehicle_code ?? row.ambulanceId ?? row.id,
+        id: String(row.id),
+        code: row.code ?? row.vehicle_code ?? row.ambulanceId ?? String(row.id),
         status: row.status ?? "OFFLINE",
         lat,
         lng,
@@ -63,6 +74,12 @@ export function toAmbulanceMarkers(
 }
 
 type LeafletEl = HTMLDivElement & { _leaflet_id?: number };
+
+function existingMap(el: LeafletEl): L.Map | null {
+  const cached = mapsByEl.get(el);
+  if (cached) return cached;
+  return null;
+}
 
 export function LiveMap({
   hospitalLat = 41.3342,
@@ -88,23 +105,30 @@ export function LiveMap({
   useEffect(() => {
     const el = ref.current as LeafletEl | null;
     if (!el) return;
-    if (el._leaflet_id) {
-      delete el._leaflet_id;
+
+    let map = mapRef.current ?? existingMap(el);
+    if (map && el._leaflet_id) {
+      mapRef.current = map;
+    } else {
+      if (el._leaflet_id) {
+        delete el._leaflet_id;
+      }
+      map = L.map(el, {
+        zoomControl: !compact,
+        attributionControl: !compact,
+        dragging: !compact,
+        scrollWheelZoom: !compact,
+      }).setView([hospitalLat, hospitalLng], 13);
+      addTiles(map, compact);
+      mapsByEl.set(el, map);
     }
-    const map = L.map(el, {
-      zoomControl: !compact,
-      attributionControl: !compact,
-      dragging: !compact,
-      scrollWheelZoom: !compact,
-    }).setView([hospitalLat, hospitalLng], 13);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: compact ? "" : "&copy; OpenStreetMap",
-    }).addTo(map);
-    hospitalMarker.current = L.marker([hospitalLat, hospitalLng], {
-      icon: dot("#7ad3ff"),
-      title: "Hospital",
-    }).addTo(map);
     mapRef.current = map;
+    if (!hospitalMarker.current) {
+      hospitalMarker.current = L.marker([hospitalLat, hospitalLng], {
+        icon: dot("#7ad3ff"),
+        title: "Hospital",
+      }).addTo(map);
+    }
     const ready = requestAnimationFrame(() => map.invalidateSize());
     const observer = new ResizeObserver(() => {
       map.invalidateSize();
@@ -123,8 +147,8 @@ export function LiveMap({
       hospitalMarker.current?.remove();
       hospitalMarker.current = null;
       map.remove();
+      mapsByEl.delete(el);
       mapRef.current = null;
-      delete el._leaflet_id;
     };
     // Map container must be created once. Center and markers update in later effects.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,6 +156,7 @@ export function LiveMap({
 
   useEffect(() => {
     hospitalMarker.current?.setLatLng([hospitalLat, hospitalLng]);
+    mapRef.current?.invalidateSize();
   }, [hospitalLat, hospitalLng]);
 
   const signature = ambulances
@@ -198,7 +223,14 @@ export function LiveMap({
       trails.current.delete(id);
       display.current.delete(id);
     }
+    map.invalidateSize();
   }, [signature]);
 
-  return <div ref={ref} className={compact ? "ls-mini-map" : "ls-live-map"} />;
+  return (
+    <div
+      ref={ref}
+      className={compact ? "ls-mini-map" : "ls-live-map"}
+      data-map={compact ? "compact" : "full"}
+    />
+  );
 }

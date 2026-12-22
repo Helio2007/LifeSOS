@@ -71,16 +71,21 @@ public class DemoScenarioService {
 	}
 
 	public synchronized Map<String, Object> start(int requestedSpeed) {
-		reset();
-		speed.set(Math.max(1, Math.min(5, requestedSpeed <= 0 ? 1 : requestedSpeed)));
-		paused.set(false);
-		tick.set(0);
-		route1 = interpolate(41.31890, 19.80800, 41.33420, 19.83480, 20);
-		route2 = interpolate(41.32780, 19.80500, 41.33420, 19.83480, 20);
-		seedCases();
-		running = true;
-		schedule();
-		return status();
+		try {
+			resetInternal();
+			speed.set(Math.max(1, Math.min(5, requestedSpeed <= 0 ? 1 : requestedSpeed)));
+			paused.set(false);
+			tick.set(0);
+			route1 = interpolate(41.31890, 19.80800, 41.33420, 19.83480, 20);
+			route2 = interpolate(41.32780, 19.80500, 41.33420, 19.83480, 20);
+			seedCases();
+			running = true;
+			schedule();
+			return status();
+		}
+		catch (RuntimeException ex) {
+			throw new IllegalStateException("Demo start failed: " + ex.getMessage(), ex);
+		}
 	}
 
 	public synchronized Map<String, Object> pause() {
@@ -97,6 +102,16 @@ public class DemoScenarioService {
 	}
 
 	public synchronized Map<String, Object> reset() {
+		try {
+			resetInternal();
+			return status();
+		}
+		catch (RuntimeException ex) {
+			throw new IllegalStateException("Demo reset failed: " + ex.getMessage(), ex);
+		}
+	}
+
+	private void resetInternal() {
 		running = false;
 		paused.set(false);
 		tick.set(0);
@@ -105,29 +120,12 @@ public class DemoScenarioService {
 			future = null;
 		}
 		clearDemoRows();
-		jdbc.update(
-				"""
-						UPDATE emergencies SET
-						  assigned_doctor_id = COALESCE(assigned_doctor_id, '10000000-0000-0000-0000-000000000002'),
-						  arrived_at = COALESCE(arrived_at, now()),
-						  treatment_started_at = COALESCE(treatment_started_at, now()),
-						  completed_at = now(),
-						  status = 'COMPLETED',
-						  updated_at = now()
-						WHERE status IN ('CREATED','EN_ROUTE')
-						  AND id NOT IN (
-						    '60000000-0000-0000-0000-000000000001',
-						    '60000000-0000-0000-0000-000000000002',
-						    '60000000-0000-0000-0000-00000000aa01',
-						    '60000000-0000-0000-0000-00000000aa02'
-						  )
-						""");
+		completeStrayInbound();
 		jdbc.update("UPDATE ambulances SET status = 'AVAILABLE' WHERE vehicle_code IN ('AMB-01','AMB-02')");
 		jdbc.update(
 				"UPDATE beds SET status = 'NEEDS_CLEANING', status_changed_at = now(), updated_at = now() WHERE id = ?",
 				BED_B01);
 		events.publish("demo.reset", null, Map.of("ok", true));
-		return status();
 	}
 
 	public Map<String, Object> status() {
@@ -230,6 +228,53 @@ public class DemoScenarioService {
 						""",
 				id, paramedic, chief);
 		events.publish("emergency.created", null, queries.emergency(id));
+	}
+
+	/**
+	 * Status may only advance one step (CREATED → EN_ROUTE → ARRIVED → IN_TREATMENT → COMPLETED).
+	 * Seed cases stay put; leftover inbound rows from a crashed demo are walked forward.
+	 */
+	private void completeStrayInbound() {
+		List<UUID> ids = jdbc.queryForList(
+				"""
+						SELECT id FROM emergencies
+						WHERE status IN ('CREATED','EN_ROUTE','ARRIVED')
+						  AND id NOT IN (
+						    '60000000-0000-0000-0000-000000000001',
+						    '60000000-0000-0000-0000-000000000002',
+						    '60000000-0000-0000-0000-000000000003',
+						    '60000000-0000-0000-0000-00000000aa01',
+						    '60000000-0000-0000-0000-00000000aa02'
+						  )
+						""",
+				UUID.class);
+		String[] order = { "CREATED", "EN_ROUTE", "ARRIVED", "IN_TREATMENT", "COMPLETED" };
+		for (UUID id : ids) {
+			String status = jdbc.queryForObject("SELECT status FROM emergencies WHERE id = ?", String.class, id);
+			int index = -1;
+			for (int i = 0; i < order.length; i++) {
+				if (order[i].equals(status)) {
+					index = i;
+					break;
+				}
+			}
+			while (index >= 0 && index < order.length - 1) {
+				String next = order[index + 1];
+				jdbc.update(
+						"""
+								UPDATE emergencies SET
+								  assigned_doctor_id = COALESCE(assigned_doctor_id, '10000000-0000-0000-0000-000000000002'),
+								  arrived_at = CASE WHEN ? = 'ARRIVED' THEN COALESCE(arrived_at, now()) ELSE arrived_at END,
+								  treatment_started_at = CASE WHEN ? = 'IN_TREATMENT' THEN COALESCE(treatment_started_at, now()) ELSE treatment_started_at END,
+								  completed_at = CASE WHEN ? = 'COMPLETED' THEN now() ELSE completed_at END,
+								  status = ?,
+								  updated_at = now()
+								WHERE id = ?
+								""",
+						next, next, next, next, id);
+				index++;
+			}
+		}
 	}
 
 	private void clearDemoRows() {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useEr } from "../state/ErSession";
 import { staffHeadline } from "../staff/identity";
+import { RfidCards } from "./RfidCards";
 
 export function LockScreen() {
   const {
@@ -61,6 +62,8 @@ export function LockScreen() {
           {rfidBusy ? " · verifying…" : ""}
           {usingBackend ? " · Spring Boot" : " · backend offline"}
         </p>
+
+        {!pendingStaff ? <RfidCards /> : null}
 
         {unknownUid && bindTargets.length > 0 ? (
           <div className="lock__bind">
