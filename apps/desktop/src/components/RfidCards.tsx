@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
-import { DEMO_RFID_CARDS } from "../mock/inProcessApi";
 import { useEr } from "../state/ErSession";
 
 export function RfidCards({ extra }: { extra?: ReactNode }) {
-  const { verifyRfid } = useEr();
+  const { verifyRfid, demoCards } = useEr();
 
   return (
     <div className="rfid__cards">
-      {DEMO_RFID_CARDS.map((card) => (
+      {demoCards.map((card) => (
         <button
           key={card.uid}
           type="button"

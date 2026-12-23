@@ -29,6 +29,9 @@ Then:
 - App: http://127.0.0.1:8080
 - DB ping + row counts: http://127.0.0.1:8080/api/db/status
 - Actuator: http://127.0.0.1:8080/actuator/health
+- RFID verify: `POST /api/rfid/verify` `{ "uid": "04A1B2C3D4" }`
+
+USB readers are keyboard wedges: the ER terminal buffers UID+Enter and posts that path. Unknown physical cards can be bound with `POST /api/rfid/bind` `{ "uid": "…", "username": "dr.elira.hoxha" }` (school prototype only).
 
 Postgres defaults (override with env vars from `.env.example`):
 

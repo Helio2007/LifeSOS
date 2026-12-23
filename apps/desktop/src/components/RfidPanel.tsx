@@ -13,7 +13,7 @@ export function RfidPanel() {
           {staff.name} · {staff.role}
         </p>
         <p className="hint">
-          Keyboard wedge: UID + Enter
+          USB reader: tap a card (UID + Enter)
           {lastUid ? ` · last ${lastUid.toUpperCase()}` : ""}
           {rfidBusy ? " · verifying…" : ""}
         </p>

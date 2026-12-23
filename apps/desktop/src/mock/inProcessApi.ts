@@ -14,6 +14,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public details: { error?: string; uid?: string } = {},
   ) {
     super(message);
     this.name = "ApiError";
@@ -25,15 +26,35 @@ type WsListener = (event: LifeSosWsEvent) => void;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const DEMO_CARDS: Record<string, Omit<RfidVerifyResponse, "token">> = {
+  "04A1B2C3D4": {
+    staffId: "10000000-0000-0000-0000-000000000002",
+    name: "Elira Hoxha",
+    role: "PHYSICIAN",
+  },
+  "04E5F6A7B8": {
+    staffId: "10000000-0000-0000-0000-000000000003",
+    name: "Genti Marku",
+    role: "PHYSICIAN",
+  },
+  "04C9D0E1F2": {
+    staffId: "10000000-0000-0000-0000-000000000004",
+    name: "Sonila Leka",
+    role: "PHYSICIAN",
+  },
+  "04112233AA": {
+    staffId: "10000000-0000-0000-0000-000000000001",
+    name: "Arben Kola",
+    role: "ADMIN",
+  },
   "04A1B2C3": {
-    staffId: "staff-elira",
-    name: "Dr. Elira Hoxha",
+    staffId: "10000000-0000-0000-0000-000000000002",
+    name: "Elira Hoxha",
     role: "PHYSICIAN",
   },
   "04D4E5F6": {
-    staffId: "staff-arben",
-    name: "Arben Leka",
-    role: "NURSE",
+    staffId: "10000000-0000-0000-0000-000000000003",
+    name: "Genti Marku",
+    role: "PHYSICIAN",
   },
 };
 

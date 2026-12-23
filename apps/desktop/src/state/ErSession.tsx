@@ -13,8 +13,9 @@ import type {
   RfidVerifyResponse,
 } from "@lifesos/contracts";
 import { WS_EVENTS } from "@lifesos/contracts";
-import { api } from "../api/client";
-import { ApiError } from "../mock/inProcessApi";
+import { api, USE_MOCK } from "../api/client";
+import type { BindTarget, DemoCard } from "../api/http";
+import { ApiError, DEMO_RFID_CARDS } from "../mock/inProcessApi";
 import { playAlertSound, stopAlertSound, unlockAudio } from "../audio/alertSound";
 
 interface ErContextValue {
@@ -26,9 +27,14 @@ interface ErContextValue {
   rfidError: string | null;
   rfidBusy: boolean;
   lastUid: string | null;
+  unknownUid: string | null;
+  usingBackend: boolean;
+  demoCards: Array<{ uid: string; name: string; role: string }>;
+  bindTargets: BindTarget[];
   busy: boolean;
   selected: Emergency | null;
   verifyRfid: (uid: string) => Promise<void>;
+  bindRfid: (username: string) => Promise<void>;
   lockDesk: () => void;
   selectCase: (id: string) => void;
   ackAlert: () => void;
@@ -47,7 +53,11 @@ export function ErProvider({ children }: { children: ReactNode }) {
   const [rfidError, setRfidError] = useState<string | null>(null);
   const [rfidBusy, setRfidBusy] = useState(false);
   const [lastUid, setLastUid] = useState<string | null>(null);
+  const [unknownUid, setUnknownUid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [demoCards, setDemoCards] = useState(DEMO_RFID_CARDS);
+  const [bindTargets, setBindTargets] = useState<BindTarget[]>([]);
+  const [usingBackend, setUsingBackend] = useState(!USE_MOCK);
 
   const upsert = useCallback((incoming: Emergency) => {
     setEmergencies((prev) => {
@@ -79,27 +89,71 @@ export function ErProvider({ children }: { children: ReactNode }) {
     };
   }, [upsert]);
 
+  useEffect(() => {
+    if (USE_MOCK) {
+      return;
+    }
+    void Promise.all([api.demoCards(), api.bindTargets()])
+      .then(([cards, targets]: [DemoCard[], BindTarget[]]) => {
+        setUsingBackend(true);
+        setDemoCards(cards);
+        setBindTargets(targets);
+      })
+      .catch(() => {
+        setUsingBackend(false);
+      });
+  }, []);
+
   const verifyRfid = useCallback(async (uid: string) => {
     setLastUid(uid);
+    setUnknownUid(null);
     setRfidBusy(true);
     setRfidError(null);
     try {
       await unlockAudio();
       const next = await api.verifyRfid({ uid });
       setStaff(next);
+      setUnknownUid(null);
     } catch (error) {
       setStaff(null);
-      const message = error instanceof ApiError ? error.message : "RFID verify failed";
+      const apiError = error instanceof ApiError ? error : null;
+      const message = apiError?.message ?? "RFID verify failed";
       setRfidError(message);
+      if (apiError?.details.error === "UNKNOWN_UID" && apiError.details.uid) {
+        setUnknownUid(apiError.details.uid);
+      }
     } finally {
       setRfidBusy(false);
     }
   }, []);
 
+  const bindRfid = useCallback(
+    async (username: string) => {
+      if (!unknownUid) return;
+      setRfidBusy(true);
+      setRfidError(null);
+      try {
+        await unlockAudio();
+        const next = await api.bindRfid(unknownUid, username);
+        setStaff(next);
+        setUnknownUid(null);
+        const cards = await api.demoCards();
+        setDemoCards(cards);
+      } catch (error) {
+        const message = error instanceof ApiError ? error.message : "RFID bind failed";
+        setRfidError(message);
+      } finally {
+        setRfidBusy(false);
+      }
+    },
+    [unknownUid],
+  );
+
   const lockDesk = useCallback(() => {
     stopAlertSound();
     setStaff(null);
     setRfidError(null);
+    setUnknownUid(null);
   }, []);
 
   const selectCase = useCallback((id: string) => {
@@ -168,9 +222,14 @@ export function ErProvider({ children }: { children: ReactNode }) {
       rfidError,
       rfidBusy,
       lastUid,
+      unknownUid,
+      usingBackend,
+      demoCards,
+      bindTargets,
       busy,
       selected,
       verifyRfid,
+      bindRfid,
       lockDesk,
       selectCase,
       ackAlert,
@@ -186,9 +245,14 @@ export function ErProvider({ children }: { children: ReactNode }) {
       rfidError,
       rfidBusy,
       lastUid,
+      unknownUid,
+      usingBackend,
+      demoCards,
+      bindTargets,
       busy,
       selected,
       verifyRfid,
+      bindRfid,
       lockDesk,
       selectCase,
       ackAlert,

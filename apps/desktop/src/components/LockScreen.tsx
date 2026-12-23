@@ -8,6 +8,10 @@ export function LockScreen() {
     rfidError,
     rfidBusy,
     lastUid,
+    unknownUid,
+    usingBackend,
+    bindTargets,
+    bindRfid,
     simulateIncoming,
   } = useEr();
   const [clock, setClock] = useState(() => new Date());
@@ -34,11 +38,37 @@ export function LockScreen() {
             : `${waiting} case${waiting === 1 ? "" : "s"} waiting — scan to view`}
         </p>
         <p className="hint">
-          Keyboard wedge: UID + Enter
+          USB reader: tap a card (keyboard wedge, UID + Enter)
           {lastUid ? ` · last ${lastUid.toUpperCase()}` : ""}
           {rfidBusy ? " · verifying…" : ""}
         </p>
+        <p className="hint">
+          {usingBackend
+            ? "Verifying against PostgreSQL via Spring Boot"
+            : "Spring Boot not reached — using in-process mock cards"}
+        </p>
         {rfidError ? <p className="error">{rfidError}</p> : null}
+        {unknownUid && bindTargets.length > 0 ? (
+          <div className="lock__bind">
+            <p className="hint">
+              Bind this reader card to a demo ER user (school prototype only):
+            </p>
+            <div className="rfid__cards">
+              {bindTargets.map((target) => (
+                <button
+                  key={target.username}
+                  type="button"
+                  className="chip"
+                  disabled={rfidBusy}
+                  onClick={() => void bindRfid(target.username)}
+                >
+                  {target.name}
+                  <span>{target.role}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <RfidCards />
         <button type="button" className="btn btn--ghost lock__sim" onClick={() => void simulateIncoming()}>
           Simulate ambulance report
