@@ -52,7 +52,6 @@ export function LiveErFloor({
   onIntakeEdit,
   canIntake,
 }: LiveErFloorProps) {
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [internalFilter, setInternalFilter] = useState("ALL");
   const [internalBedId, setInternalBedId] = useState<string | null>(null);
   const [internalEmergencyId, setInternalEmergencyId] = useState<string | null>(null);
@@ -479,7 +478,7 @@ export function LiveErFloor({
     (!zoneCode || role === "HEAD_DOCTOR" || selectedBed?.roomCode === zoneCode);
 
   return (
-    <div className={`ls-floor${mapCollapsed ? " ls-floor--map-off" : ""}`} data-theme={theme}>
+    <div className={`ls-floor${mapCollapsed ? " ls-floor--map-off" : ""}`}>
       {toast || notice ? <p className="ls-toast">{toast ?? notice}</p> : null}
       <header className="ls-bar">
         <div>
@@ -520,9 +519,6 @@ export function LiveErFloor({
               ))}
             </select>
           </label>
-          <button type="button" aria-pressed={theme === "light"} onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}>
-            {theme === "dark" ? "Light" : "Dark"}
-          </button>
           {showLiveMap ? (
             <button type="button" aria-pressed={!mapCollapsed} onClick={() => setMapCollapsed((open) => !open)}>
               {mapCollapsed ? "Show map" : "Hide map"}
