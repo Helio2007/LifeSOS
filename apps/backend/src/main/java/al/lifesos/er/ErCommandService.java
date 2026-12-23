@@ -387,16 +387,22 @@ public class ErCommandService {
 
 	@Transactional
 	public ErCaseView addNote(StaffPrincipal actor, UUID emergencyId, String text) {
+		return addNote(actor, emergencyId, text, null);
+	}
+
+	@Transactional
+	public ErCaseView addNote(StaffPrincipal actor, UUID emergencyId, String text, String category) {
 		access.requireEmergency(actor, emergencyId);
 		if (text == null || text.isBlank()) {
 			throw ApiException.badRequest("Note text is required");
 		}
+		String noteType = noteCategory(category);
 		jdbc.update(
 				"""
 						INSERT INTO clinical_notes (emergency_id, author_id, note_type, raw_content)
-						VALUES (?, ?, 'DOCTOR', ?)
+						VALUES (?, ?, ?, ?)
 						""",
-				emergencyId, actor.userId(), text.strip());
+				emergencyId, actor.userId(), noteType, text.strip());
 		jdbc.update("UPDATE emergencies SET updated_at = now(), version = version + 1 WHERE id = ?",
 				emergencyId);
 		audit(actor.userId(), "UPDATE", "clinical_note", emergencyId, emergencyId,
@@ -599,6 +605,19 @@ public class ErCommandService {
 						VALUES (?, 'RFID', ?, ?, ?, ?, ?::jsonb, ?::jsonb, true, 'er-desktop', ?)
 						""",
 				actor, action, entityType, entityId, emergencyId, oldValue, newValue, details);
+	}
+
+	private static String noteCategory(String category) {
+		if (category == null || category.isBlank()) {
+			return "TREATMENT";
+		}
+		String raw = category.strip().toUpperCase();
+		return switch (raw) {
+			case "OBSERVATION", "TREATMENT", "HANDOFF", "URGENT" -> raw;
+			case "DOCTOR" -> "TREATMENT";
+			case "SYMPTOMS", "TRANSPORT", "OTHER" -> raw;
+			default -> throw ApiException.badRequest("Unknown note category");
+		};
 	}
 
 	private static String json(String key, String value) {

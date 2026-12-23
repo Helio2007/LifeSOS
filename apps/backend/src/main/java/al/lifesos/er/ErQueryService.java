@@ -308,7 +308,8 @@ public class ErQueryService {
 	private List<NoteView> notes(UUID emergencyId) {
 		return jdbc.query(
 				"""
-						SELECT n.id, n.raw_content, n.author_id, n.created_at, u.first_name, u.last_name
+						SELECT n.id, n.raw_content, n.author_id, n.created_at, n.note_type,
+						       u.first_name, u.last_name
 						FROM clinical_notes n
 						JOIN users u ON u.id = n.author_id
 						WHERE n.emergency_id = ?
@@ -319,7 +320,8 @@ public class ErQueryService {
 						rs.getString("raw_content"),
 						rs.getString("author_id"),
 						rs.getString("first_name") + " " + rs.getString("last_name"),
-						iso(rs.getTimestamp("created_at"))),
+						iso(rs.getTimestamp("created_at")),
+						rs.getString("note_type")),
 				emergencyId);
 	}
 
@@ -331,10 +333,25 @@ public class ErQueryService {
 						       u.first_name || ' ' || u.last_name AS name,
 						       u.role, u.status,
 						       r.uid AS "rfidUid",
+						       (r.uid IS NOT NULL) AS "rfidActive",
 						       (SELECT string_agg(z.code, ', ' ORDER BY z.code)
 						          FROM zone_staff zs
 						          JOIN hospital_zones z ON z.id = zs.zone_id
-						         WHERE zs.user_id = u.id) AS rooms
+						         WHERE zs.user_id = u.id) AS rooms,
+						       (SELECT zs.start_time
+						          FROM zone_shifts zs
+						         WHERE zs.user_id = u.id
+						           AND zs.status = 'SCHEDULED'
+						           AND zs.start_time <= now() AND now() < zs.end_time
+						         ORDER BY zs.start_time
+						         LIMIT 1) AS "shiftStart",
+						       (SELECT zs.end_time
+						          FROM zone_shifts zs
+						         WHERE zs.user_id = u.id
+						           AND zs.status = 'SCHEDULED'
+						           AND zs.start_time <= now() AND now() < zs.end_time
+						         ORDER BY zs.end_time DESC
+						         LIMIT 1) AS "shiftEnd"
 						FROM users u
 						LEFT JOIN rfid_cards r ON r.user_id = u.id AND r.status = 'ACTIVE'
 						WHERE u.status = 'ACTIVE'

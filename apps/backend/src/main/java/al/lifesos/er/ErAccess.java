@@ -30,6 +30,45 @@ public class ErAccess {
 		return principal != null && "DOCTOR".equals(principal.role());
 	}
 
+	public boolean isAdmin(StaffPrincipal principal) {
+		return principal != null && "ADMIN".equals(principal.role());
+	}
+
+	public List<String> chatZoneCodes(StaffPrincipal principal) {
+		if (isHead(principal) || isAdmin(principal)) {
+			return jdbc.queryForList("SELECT code FROM hospital_zones ORDER BY code", String.class);
+		}
+		return jdbc.queryForList(
+				"""
+						SELECT DISTINCT z.code
+						FROM hospital_zones z
+						WHERE z.id IN (
+						  SELECT zone_id FROM zone_staff WHERE user_id = ?
+						  UNION
+						  SELECT zone_id FROM zone_shifts
+						  WHERE user_id = ? AND status = 'SCHEDULED'
+						    AND start_time <= now() AND now() < end_time
+						)
+						ORDER BY z.code
+						""",
+				String.class,
+				principal.userId(),
+				principal.userId());
+	}
+
+	public boolean canChatZone(StaffPrincipal principal, String code) {
+		if (principal == null || code == null || code.isBlank()) {
+			return false;
+		}
+		if ("ALL".equals(code) || "TRIAGE".equals(code)) {
+			return true;
+		}
+		if (isHead(principal) || isAdmin(principal)) {
+			return zoneExists(code);
+		}
+		return chatZoneCodes(principal).contains(code);
+	}
+
 	public List<String> myZoneCodes(UUID userId, String role) {
 		if ("HEAD_DOCTOR".equals(role)) {
 			return jdbc.queryForList("SELECT code FROM hospital_zones ORDER BY code", String.class);

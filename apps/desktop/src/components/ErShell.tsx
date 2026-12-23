@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AnnouncementBanners,
   AppNav,
-  ChatNotesPanel,
   DirectoryPanel,
   FloorErrorBoundary,
   LiveErFloor,
   LiveMap,
+  PatientNotesPanel,
+  TeamChatPanel,
   floorRoleOf,
   myPatientsOf,
   toFloorCases,
   toFloorRooms,
   type AppView,
 } from "@lifesos/er-floor";
+import { API_BASE } from "../api/http";
 import { USE_MOCK } from "../api/client";
 import { useEr } from "../state/ErSession";
 import { staffHeadline } from "../staff/identity";
@@ -45,10 +47,16 @@ export function ErShell() {
     editIntake,
     directoryStaff,
     chatMessages,
-    sendChat,
+    lastUid,
   } = useEr();
   const [clock, setClock] = useState(() => new Date());
   const [view, setView] = useState<AppView>("floor");
+  const [chatUnread, setChatUnread] = useState(0);
+  const [notesUnread, setNotesUnread] = useState(0);
+  const [dmUserId, setDmUserId] = useState<string | null>(null);
+  const prevChat = useRef(0);
+  const prevNotes = useRef(0);
+  const primed = useRef(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 1000);
@@ -72,6 +80,36 @@ export function ErShell() {
       .map((item) => item.bedNumber)
       .filter((value): value is string => Boolean(value));
   }, [floorCases, staff]);
+  const noteCount = useMemo(
+    () => floorCases.reduce((sum, item) => sum + (item.notes?.length ?? 0), 0),
+    [floorCases],
+  );
+  const lastChat = chatMessages[chatMessages.length - 1] ?? null;
+
+  useEffect(() => {
+    if (!primed.current) {
+      prevChat.current = chatMessages.length;
+      prevNotes.current = noteCount;
+      primed.current = true;
+      return;
+    }
+    if (view === "chat") {
+      setChatUnread(0);
+      prevChat.current = chatMessages.length;
+    } else {
+      const grow = chatMessages.length - prevChat.current;
+      if (grow > 0) setChatUnread((n) => n + grow);
+      prevChat.current = chatMessages.length;
+    }
+    if (view === "notes") {
+      setNotesUnread(0);
+      prevNotes.current = noteCount;
+    } else {
+      const grow = noteCount - prevNotes.current;
+      if (grow > 0) setNotesUnread((n) => n + grow);
+      prevNotes.current = noteCount;
+    }
+  }, [chatMessages.length, noteCount, view]);
 
   return (
     <div className="shell shell--app">
@@ -97,17 +135,26 @@ export function ErShell() {
               </span>
             </span>
           ) : null}
-          <button type="button" className="btn btn--ghost" onClick={lockDesk}>
-            Log out
-          </button>
         </div>
       </header>
 
       <AppNav
         view={view}
-        onView={(next) => {
-          setView(next);
-        }}
+        onView={setView}
+        chatUnread={chatUnread}
+        notesUnread={notesUnread}
+        staff={
+          staff
+            ? {
+                name: staff.name,
+                role: staff.role,
+                displayRole: staff.displayRole,
+                rfidUid: lastUid,
+                initials: staff.initials,
+              }
+            : null
+        }
+        onLogout={lockDesk}
       />
 
       {staff ? (
@@ -168,16 +215,38 @@ export function ErShell() {
                 selectEmergency(item.id);
                 setView("floor");
               }}
+              onOpenNotes={(item) => {
+                selectEmergency(item.id);
+                setView("notes");
+              }}
+              onLocate={(item) => {
+                selectEmergency(item.id);
+                if (item.zoneCode) setRoomFilter(item.zoneCode);
+                setView("floor");
+              }}
+              onMessage={(person) => {
+                setDmUserId(person.id);
+                setView("chat");
+              }}
             />
           ) : null}
           {view === "chat" ? (
-            <ChatNotesPanel
+            <TeamChatPanel
+              apiBase={API_BASE}
+              token={staff.token}
+              selfId={staff.staffId}
+              staff={directoryStaff}
+              incoming={lastChat}
+              dmUserId={dmUserId}
+              onDmOpened={() => setDmUserId(null)}
+            />
+          ) : null}
+          {view === "notes" ? (
+            <PatientNotesPanel
               cases={floorCases}
               selectedId={selectedEmergencyId}
               onSelect={selectEmergency}
-              messages={chatMessages}
-              onSendChat={sendChat}
-              onAddNote={(id, text) => addNote(text, id)}
+              onAddNote={(id, text, category) => addNote(text, id, category)}
             />
           ) : null}
         </div>

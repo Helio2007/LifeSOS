@@ -18,6 +18,7 @@ import al.lifesos.fleet.AmbulanceGpsService;
 import al.lifesos.rfid.RfidService;
 import al.lifesos.rfid.RfidVerifyResponse;
 import al.lifesos.security.StaffPrincipal;
+import al.lifesos.security.WsSessionTracker;
 
 @RestController
 @RequestMapping("/api/er")
@@ -30,6 +31,7 @@ public class ErController {
 	private final AmbulanceGpsService gps;
 	private final TriageService triage;
 	private final ChatService chat;
+	private final WsSessionTracker tracker;
 
 	public ErController(
 			ErQueryService er,
@@ -38,7 +40,8 @@ public class ErController {
 			RfidService rfid,
 			AmbulanceGpsService gps,
 			TriageService triage,
-			ChatService chat) {
+			ChatService chat,
+			WsSessionTracker tracker) {
 		this.er = er;
 		this.commands = commands;
 		this.access = access;
@@ -46,6 +49,7 @@ public class ErController {
 		this.gps = gps;
 		this.triage = triage;
 		this.chat = chat;
+		this.tracker = tracker;
 	}
 
 	@GetMapping("/me")
@@ -93,7 +97,11 @@ public class ErController {
 	@PostMapping("/emergencies/{id}/notes")
 	public ErCaseView addNote(
 			@PathVariable UUID id, @RequestBody NoteRequest body, Authentication authentication) {
-		return commands.addNote(principal(authentication), id, body == null ? null : body.text());
+		return commands.addNote(
+				principal(authentication),
+				id,
+				body == null ? null : body.text(),
+				body == null ? null : body.category());
 	}
 
 	@PostMapping("/emergencies/{id}/treatments")
@@ -120,6 +128,35 @@ public class ErController {
 	@PostMapping("/chat")
 	public Map<String, Object> postChat(@RequestBody ChatRequest body, Authentication authentication) {
 		return chat.post(principal(authentication), body);
+	}
+
+	@GetMapping("/chat/channels")
+	public List<Map<String, Object>> chatChannels(Authentication authentication) {
+		return chat.channels(principal(authentication));
+	}
+
+	@GetMapping("/chat/channels/{id}/messages")
+	public List<Map<String, Object>> chatMessages(@PathVariable UUID id, Authentication authentication) {
+		return chat.messages(principal(authentication), id);
+	}
+
+	@PostMapping("/chat/channels/{id}/messages")
+	public Map<String, Object> postChannelMessage(
+			@PathVariable UUID id, @RequestBody ChannelMessageRequest body, Authentication authentication) {
+		return chat.postToChannel(principal(authentication), id, body == null ? null : body.body());
+	}
+
+	@PostMapping("/chat/dm")
+	public Map<String, Object> openDm(@RequestBody DmRequest body, Authentication authentication) {
+		if (body == null || body.userId() == null || body.userId().isBlank()) {
+			throw ApiException.badRequest("userId is required");
+		}
+		return chat.openDm(principal(authentication), parseUuid(body.userId(), "userId"));
+	}
+
+	@GetMapping("/presence")
+	public Map<String, Object> presence() {
+		return Map.of("userIds", tracker.onlineUserIds());
 	}
 
 	@PostMapping("/intake")

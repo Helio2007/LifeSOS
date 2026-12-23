@@ -4,11 +4,12 @@ import { WS_EVENTS } from "@lifesos/contracts";
 import {
   AnnouncementBanners,
   AppNav,
-  ChatNotesPanel,
   DirectoryPanel,
   FloorErrorBoundary,
   LiveErFloor,
   LiveMap,
+  PatientNotesPanel,
+  TeamChatPanel,
   floorRoleOf,
   toAmbulanceMarkers,
   toFloorCases,
@@ -55,6 +56,14 @@ interface Overview {
       respiratoryRate: number;
       temperatureC: number;
     } | null;
+    notes?: Array<{
+      id: string;
+      text: string;
+      authorStaffId?: string;
+      authorName?: string;
+      createdAt?: string;
+      category?: string;
+    }>;
   }>;
   ambulances: Array<{
     id: string;
@@ -132,6 +141,9 @@ export default function App() {
   const [directoryStaff, setDirectoryStaff] = useState<DirectoryStaff[]>([]);
   const [chatMessages, setChatMessages] = useState<TeamMessage[]>([]);
   const [selectedEmergencyId, setSelectedEmergencyId] = useState<string | null>(null);
+  const [chatUnread, setChatUnread] = useState(0);
+  const [notesUnread, setNotesUnread] = useState(0);
+  const [dmUserId, setDmUserId] = useState<string | null>(null);
 
   const verify = useCallback(async (uid: string) => {
     setLastUid(uid);
@@ -243,8 +255,14 @@ export default function App() {
             id: String(payload.id ?? crypto.randomUUID()),
             body: String(payload.body ?? ""),
             target: payload.target != null ? String(payload.target) : undefined,
+            kind: payload.kind != null ? String(payload.kind) : undefined,
+            channelId: payload.channelId != null ? String(payload.channelId) : undefined,
             author: payload.author != null ? String(payload.author) : undefined,
+            authorId: payload.authorId != null ? String(payload.authorId) : undefined,
+            authorRole: payload.authorRole != null ? String(payload.authorRole) : undefined,
+            createdAt: payload.createdAt != null ? String(payload.createdAt) : undefined,
           };
+          setChatUnread((n) => n + 1);
           setChatMessages((prev) =>
             prev.some((row) => row.id === incoming.id) ? prev : [...prev, incoming],
           );
@@ -373,21 +391,31 @@ export default function App() {
                   {lastUid ? ` · last ${lastUid.toUpperCase()}` : ""}
                 </p>
               </div>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setStaff(null);
-                  setPending(null);
-                  setError(null);
-                }}
-              >
-                Log out
-              </button>
             </div>
           </header>
 
-          <AppNav view={view} onView={setView} />
+          <AppNav
+            view={view}
+            onView={(next) => {
+              setView(next);
+              if (next === "chat") setChatUnread(0);
+              if (next === "notes") setNotesUnread(0);
+            }}
+            chatUnread={chatUnread}
+            notesUnread={notesUnread}
+            staff={{
+              name: staff.name,
+              role: staff.role,
+              displayRole: staff.displayRole,
+              rfidUid: lastUid,
+              initials: staff.initials,
+            }}
+            onLogout={() => {
+              setStaff(null);
+              setPending(null);
+              setError(null);
+            }}
+          />
           <div className="dash__main">
             <div>
               <AnnouncementBanners
@@ -407,20 +435,18 @@ export default function App() {
               directoryStaff={directoryStaff}
               chatMessages={chatMessages}
               reconnecting={reconnecting}
-              onChat={async (body, target) => {
-                const res = await fetch(`${API}/api/er/chat`, {
-                  method: "POST",
-                  headers: {
-                    Authorization: `Bearer ${staff.token}`,
-                    "Content-Type": "application/json",
-                  },
-                  body: JSON.stringify({ body, target }),
-                });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const row = (await res.json()) as TeamMessage;
-                setChatMessages((prev) =>
-                  prev.some((item) => item.id === row.id) ? prev : [...prev, row],
-                );
+              staffId={staff.staffId}
+              dmUserId={dmUserId}
+              onDmOpened={() => setDmUserId(null)}
+              onMessageStaff={(id) => {
+                setDmUserId(id);
+                setView("chat");
+                setChatUnread(0);
+              }}
+              onOpenNotes={(id) => {
+                setSelectedEmergencyId(id);
+                setView("notes");
+                setNotesUnread(0);
               }}
               onRefresh={() => loadOverview(staff.token)}
             />
@@ -443,8 +469,12 @@ function CommandFloor({
   onSelectEmergency,
   directoryStaff,
   chatMessages,
-  onChat,
   reconnecting,
+  staffId,
+  dmUserId,
+  onDmOpened,
+  onMessageStaff,
+  onOpenNotes,
 }: {
   overview: Overview | null;
   role: FloorRole;
@@ -456,8 +486,12 @@ function CommandFloor({
   onSelectEmergency: (id: string | null) => void;
   directoryStaff: DirectoryStaff[];
   chatMessages: TeamMessage[];
-  onChat: (body: string, target: string) => Promise<void>;
   reconnecting: boolean;
+  staffId: string;
+  dmUserId: string | null;
+  onDmOpened: () => void;
+  onMessageStaff: (id: string) => void;
+  onOpenNotes: (id: string) => void;
 }) {
   const rooms = useMemo(() => roomsFromOverview(overview), [overview]);
   const cases = useMemo(() => toFloorCases(overview?.emergencies ?? []), [overview]);
@@ -501,25 +535,42 @@ function CommandFloor({
           onSelectEmergency(item.id);
           onView("floor");
         }}
+        onOpenNotes={(item) => onOpenNotes(item.id)}
+        onLocate={(item) => {
+          onSelectEmergency(item.id);
+          onView("floor");
+        }}
+        onMessage={(person) => onMessageStaff(person.id)}
       />
     );
   }
   if (view === "chat") {
     return (
-      <ChatNotesPanel
+      <TeamChatPanel
+        apiBase={API}
+        token={token}
+        selfId={staffId}
+        staff={directoryStaff}
+        incoming={chatMessages[chatMessages.length - 1] ?? null}
+        dmUserId={dmUserId}
+        onDmOpened={onDmOpened}
+      />
+    );
+  }
+  if (view === "notes") {
+    return (
+      <PatientNotesPanel
         cases={cases}
         selectedId={selectedEmergencyId}
-        onSelect={onSelectEmergency}
-        messages={chatMessages}
-        onSendChat={onChat}
-        onAddNote={async (id, text) => {
+        onSelect={(id) => onSelectEmergency(id)}
+        onAddNote={async (id, text, category) => {
           await fetch(`${API}/api/er/emergencies/${id}/notes`, {
             method: "POST",
             headers: {
               Authorization: `Bearer ${token}`,
               "Content-Type": "application/json",
             },
-            body: JSON.stringify({ text }),
+            body: JSON.stringify({ text, category }),
           });
           onRefresh();
         }}

@@ -272,7 +272,7 @@ button:focus-visible {
 }
 
 .shell--app {
-  grid-template-columns: 148px minmax(0, 1fr);
+  grid-template-columns: 168px minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
 }
 
@@ -306,7 +306,10 @@ button:focus-visible {
 
 .shell--floor .ls-floor,
 .shell .ls-dir,
-.shell .ls-chat {
+.shell .ls-chat,
+.shell .ls-board,
+.shell .ls-team,
+.shell .ls-notes {
   min-height: 0;
   min-width: 0;
   height: 100%;
