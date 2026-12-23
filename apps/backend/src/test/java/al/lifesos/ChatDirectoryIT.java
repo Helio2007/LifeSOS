@@ -59,6 +59,52 @@ class ChatDirectoryIT {
 		assertThat(chat).contains("Trauma 2 needs a cleaner");
 	}
 
+	@Test
+	void doctorSeesAssignedRoomsOnlyAndHeadSeesAll() throws Exception {
+		String elira = token("0031363844", "DESKTOP");
+		String sonila = token("0030905092", "DESKTOP");
+		String headChannels = mvc.perform(get("/api/er/chat/channels").header("Authorization", "Bearer " + elira))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+		assertThat(headChannels).contains("ALL").contains("ER-A").contains("ER-B").contains("TRAUMA").contains("ICU");
+		String doctorChannels = mvc.perform(get("/api/er/chat/channels").header("Authorization", "Bearer " + sonila))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+		assertThat(doctorChannels).contains("ALL").contains("ER-B");
+		assertThat(doctorChannels).doesNotContain("TRAUMA").doesNotContain("\"ER-A\"");
+		mvc.perform(get("/api/er/chat/channels/a1000000-0000-0000-0000-000000000004/messages")
+				.header("Authorization", "Bearer " + sonila))
+				.andExpect(status().isForbidden());
+		mvc.perform(post("/api/er/chat/channels/a1000000-0000-0000-0000-000000000004/messages")
+				.header("Authorization", "Bearer " + sonila)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"body\":\"Should not post to Trauma\"}"))
+				.andExpect(status().isForbidden());
+		mvc.perform(post("/api/er/chat/channels/a1000000-0000-0000-0000-000000000003/messages")
+				.header("Authorization", "Bearer " + sonila)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"body\":\"ER-B is holding the AF case\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.body").value("ER-B is holding the AF case"))
+				.andExpect(jsonPath("$.target").value("ER-B"));
+		mvc.perform(post("/api/er/chat/dm")
+				.header("Authorization", "Bearer " + sonila)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"userId\":\"10000000-0000-0000-0000-000000000002\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.kind").value("DM"));
+		mvc.perform(post("/api/er/emergencies/60000000-0000-0000-0000-000000000009/notes")
+				.header("Authorization", "Bearer " + sonila)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"text\":\"Repeat ECG done, rate 110.\",\"category\":\"OBSERVATION\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.notes[?(@.category=='OBSERVATION')]").isNotEmpty());
+	}
+
 	private String token(String uid, String client) throws Exception {
 		MvcResult result = mvc.perform(post("/api/rfid/verify")
 				.contentType(MediaType.APPLICATION_JSON)

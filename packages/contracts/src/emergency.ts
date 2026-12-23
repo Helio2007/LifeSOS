@@ -31,6 +31,7 @@ export interface TreatmentNote {
   authorStaffId: string;
   authorName: string;
   createdAt: string;
+  category?: string;
 }
 
 export interface Emergency {

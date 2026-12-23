@@ -57,7 +57,7 @@ h3 {
 }
 
 .dash--app {
-  grid-template-columns: 148px minmax(0, 1fr);
+  grid-template-columns: 168px minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
 }
 
@@ -155,7 +155,10 @@ h3 {
   height: 100%;
 }
 
-.command .ls-floor {
+.command .ls-floor,
+.command .ls-board,
+.command .ls-team,
+.command .ls-notes {
   min-height: 0;
   min-width: 0;
   height: 100%;

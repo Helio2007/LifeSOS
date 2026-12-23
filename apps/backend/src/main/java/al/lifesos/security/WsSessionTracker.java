@@ -3,6 +3,7 @@ package al.lifesos.security;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +50,17 @@ public class WsSessionTracker {
 				"users", sessions.values().stream().distinct().toList(),
 				"registryUsers", users.getUserCount(),
 				"sessionIds", List.copyOf(sessions.keySet()));
+	}
+
+	public List<String> onlineUserIds() {
+		return sessions.values().stream()
+				.map(name -> {
+					int cut = name.indexOf(':');
+					return cut > 0 ? name.substring(0, cut) : name;
+				})
+				.filter(id -> !id.isBlank() && !"anonymous".equals(id))
+				.distinct()
+				.collect(Collectors.toList());
 	}
 
 }

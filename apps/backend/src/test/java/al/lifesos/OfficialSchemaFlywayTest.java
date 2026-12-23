@@ -52,6 +52,9 @@ class OfficialSchemaFlywayTest {
 				"announcements",
 				"audit_logs",
 				"beds",
+				"chat_channel_members",
+				"chat_channels",
+				"chat_messages",
 				"clinical_notes",
 				"emergencies",
 				"emergency_status_history",
@@ -76,7 +79,10 @@ class OfficialSchemaFlywayTest {
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM patients", Long.class)).isEqualTo(12L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM emergencies", Long.class)).isEqualTo(12L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM vital_signs", Long.class)).isEqualTo(5L);
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM clinical_notes", Long.class)).isEqualTo(7L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM clinical_notes", Long.class)).isEqualTo(11L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM chat_channels", Long.class)).isEqualTo(6L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM chat_channel_members", Long.class)).isEqualTo(2L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM chat_messages", Long.class)).isEqualTo(6L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM treatments", Long.class)).isEqualTo(4L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs", Long.class)).isEqualTo(11L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM zone_staff", Long.class)).isEqualTo(11L);

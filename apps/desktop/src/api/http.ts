@@ -164,11 +164,11 @@ export const httpApi = {
     return toEmergency(row);
   },
 
-  async addNote(token: string, id: string, text: string): Promise<Emergency> {
+  async addNote(token: string, id: string, text: string, category?: string): Promise<Emergency> {
     const row = await request<BackendCase>(`/api/er/emergencies/${id}/notes`, {
       method: "POST",
       headers: auth(token),
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, category }),
     });
     return toEmergency(row);
   },

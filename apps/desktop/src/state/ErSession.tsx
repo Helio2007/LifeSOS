@@ -76,7 +76,7 @@ interface ErContextValue {
   setRoomFilter: (code: string) => void;
   ackAlert: () => void;
   updateStatus: (status: EmergencyStatus, emergencyId?: string) => Promise<void>;
-  addNote: (text: string, emergencyId?: string) => Promise<void>;
+  addNote: (text: string, emergencyId?: string, category?: string) => Promise<void>;
   movePatient: (emergencyId: string, toBedId: string) => Promise<void>;
   setBedStatus: (bedId: string, status: string) => Promise<void>;
   setRoomStatus: (code: string, status: string) => Promise<void>;
@@ -348,8 +348,12 @@ export function ErProvider({ children }: { children: ReactNode }) {
             id: String(payload.id ?? crypto.randomUUID()),
             body: String(payload.body ?? ""),
             target: payload.target != null ? String(payload.target) : undefined,
+            kind: payload.kind != null ? String(payload.kind) : undefined,
+            channelId: payload.channelId != null ? String(payload.channelId) : undefined,
             author: payload.author != null ? String(payload.author) : undefined,
+            authorId: payload.authorId != null ? String(payload.authorId) : undefined,
             authorRole: payload.authorRole != null ? String(payload.authorRole) : undefined,
+            createdAt: payload.createdAt != null ? String(payload.createdAt) : undefined,
           };
           setChatMessages((prev) =>
             prev.some((row) => row.id === incoming.id) ? prev : [...prev, incoming],
@@ -589,13 +593,13 @@ export function ErProvider({ children }: { children: ReactNode }) {
   );
 
   const addNote = useCallback(
-    async (text: string, emergencyId?: string) => {
+    async (text: string, emergencyId?: string, category?: string) => {
       const id = emergencyId ?? selectedId;
       if (!id) return;
       const actor = requireStaff();
       setBusy(true);
       try {
-        const updated = await api.addNote(id, text, actor);
+        const updated = await api.addNote(id, text, actor, category);
         upsert(updated);
         setSelectedId(id);
       } finally {
@@ -685,8 +689,12 @@ export function ErProvider({ children }: { children: ReactNode }) {
         id: String(row.id ?? crypto.randomUUID()),
         body: String(row.body ?? body),
         target: row.target != null ? String(row.target) : target,
+        kind: row.kind != null ? String(row.kind) : undefined,
+        channelId: row.channelId != null ? String(row.channelId) : undefined,
         author: row.author != null ? String(row.author) : actor.name,
+        authorId: row.authorId != null ? String(row.authorId) : actor.staffId,
         authorRole: row.authorRole != null ? String(row.authorRole) : undefined,
+        createdAt: row.createdAt != null ? String(row.createdAt) : undefined,
       };
       setChatMessages((prev) =>
         prev.some((item) => item.id === incoming.id) ? prev : [...prev, incoming],

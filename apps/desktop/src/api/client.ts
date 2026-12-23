@@ -21,9 +21,10 @@ export const api = {
     id: string,
     text: string,
     actor: { staffId: string; name: string; token?: string },
+    category?: string,
   ) {
     if (actor.token && backendConfigured()) {
-      return httpApi.addNote(actor.token, id, text);
+      return httpApi.addNote(actor.token, id, text, category);
     }
     return mockApi.addNote(id, text, actor);
   },

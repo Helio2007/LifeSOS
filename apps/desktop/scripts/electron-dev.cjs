@@ -14,11 +14,16 @@ function portOpen(port) {
   });
 }
 
+function npxBin() {
+  return process.platform === "win32" ? "npx.cmd" : "npx";
+}
+
 function run(command, args, extra = {}) {
   return spawn(command, args, {
     cwd: ROOT,
     stdio: "inherit",
     env: process.env,
+    shell: process.platform === "win32",
     ...extra,
   });
 }
@@ -26,13 +31,13 @@ function run(command, args, extra = {}) {
 async function main() {
   let vite = null;
   if (!(await portOpen(5173))) {
-    vite = run("npx", ["vite", "--host", "127.0.0.1", "--port", "5173"]);
+    vite = run(npxBin(), ["vite", "--host", "127.0.0.1", "--port", "5173"]);
   }
-  const wait = run("npx", ["wait-on", "http://127.0.0.1:5173"]);
+  const wait = run(npxBin(), ["wait-on", "http://127.0.0.1:5173"]);
   await new Promise((resolve, reject) => {
     wait.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`wait-on ${code}`))));
   });
-  const electron = run("npx", ["electron", "electron/main.cjs"]);
+  const electron = run(npxBin(), ["electron", "electron/main.cjs"]);
   const stop = () => {
     electron.kill("SIGTERM");
     vite?.kill("SIGTERM");

@@ -98,6 +98,8 @@ export interface ChatMessageEvent {
     author?: string;
     authorRole?: string;
     createdAt?: string;
+    channelId?: string;
+    kind?: string;
   };
 }
 
