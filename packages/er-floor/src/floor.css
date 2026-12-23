@@ -1,11 +1,40 @@
 .ls-floor {
   display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-rows: auto 220px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   height: 100%;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
   background: var(--ls-bg);
   color: var(--ls-text);
   font-family: var(--ls-font);
+}
+
+.ls-floor--map-off {
+  grid-template-rows: auto 0 minmax(0, 1fr);
+}
+
+.ls-floor__map {
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.ls-floor__map .ls-live-map {
+  height: 100%;
+}
+
+.ls-floor--map-off .ls-floor__map {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ls-floor > * {
+  min-height: 0;
+  min-width: 0;
 }
 
 .ls-bar {
@@ -14,6 +43,8 @@
   gap: 0.75rem;
   align-items: center;
   justify-content: space-between;
+  min-width: 0;
+  min-height: 0;
   padding: 0.7rem 1rem;
   border-bottom: 1px solid var(--ls-line);
   background: var(--ls-bg-raise);
@@ -92,23 +123,38 @@
 
 .ls-body {
   display: grid;
-  grid-template-columns: 16.5rem minmax(0, 1fr) 22rem;
+  grid-template-columns: 260px minmax(0, 1fr) 320px;
   min-height: 0;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 .ls-body--wide {
-  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-columns: minmax(0, 1fr) 320px;
 }
 
 .ls-lane,
 .ls-panel {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
   overflow: auto;
   background: var(--ls-bg-raise);
   border-right: 1px solid var(--ls-line);
   padding: 0.85rem;
 }
 
+.ls-lane {
+  width: 260px;
+}
+
+.ls-body--wide .ls-lane {
+  width: auto;
+}
+
 .ls-panel {
+  width: 320px;
   border-right: 0;
   border-left: 1px solid var(--ls-line);
   animation: ls-panel-in var(--ls-motion-panel) var(--ls-spring);
@@ -117,43 +163,26 @@
 .ls-map-wrap {
   position: relative;
   min-height: 0;
+  min-width: 0;
+  height: 100%;
   overflow: hidden;
   background: var(--ls-floor);
-  container-type: size;
-  display: grid;
-  place-items: center;
-  padding: 0.6rem;
 }
 
 .ls-map {
-  position: relative;
-  width: min(100cqw, calc(100cqh * 1280 / 720));
-  height: min(100cqh, calc(100cqw * 720 / 1280));
-}
-
-.ls-map svg.ls-plan {
-  position: absolute;
-  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
 }
 
 .ls-bed {
-  position: absolute;
-  width: 7.2%;
-  aspect-ratio: 56 / 40;
-  padding: 0;
-  border: 0;
-  background: transparent;
   cursor: pointer;
-  transform: translate(-50%, -50%);
-  transition: transform var(--ls-motion-hover) var(--ls-ease);
+  outline: none;
 }
 
 .ls-bed:hover,
 .ls-bed:focus-visible {
-  transform: translate(-50%, -58%);
-  z-index: 3;
+  filter: drop-shadow(0 0 8px rgba(122, 211, 255, 0.45));
 }
 
 .ls-bed:focus-visible {
@@ -162,10 +191,19 @@
 }
 
 .ls-bed svg {
-  width: 100%;
-  height: 100%;
   overflow: visible;
   filter: drop-shadow(var(--ls-shadow-bed));
+}
+
+.ls-bed__halo {
+  fill: none;
+  stroke: transparent;
+  pointer-events: none;
+}
+
+.ls-bed--ripple .ls-bed__halo {
+  stroke: var(--ls-info);
+  animation: ls-ripple var(--ls-motion-state) var(--ls-ease);
 }
 
 .ls-bed__pillow {
@@ -267,15 +305,6 @@
   opacity: 0.28;
 }
 
-.ls-bed--ripple::after {
-  content: "";
-  position: absolute;
-  inset: -8px;
-  border-radius: 10px;
-  border: 2px solid var(--ls-info);
-  animation: ls-ripple var(--ls-motion-state) var(--ls-ease);
-  pointer-events: none;
-}
 
 .ls-bed--sweep .ls-bed__fill {
   clip-path: inset(0 100% 0 0);
@@ -382,7 +411,9 @@
   border: 1px solid var(--ls-line);
   border-radius: var(--ls-radius-sm);
   padding: 0.4rem 0.5rem;
-  resize: vertical;
+  resize: none;
+  max-height: 5.5rem;
+  overflow: auto;
 }
 
 .ls-note button {
@@ -534,14 +565,8 @@
   fill: #102033;
 }
 
-.ls-bed--mine::before {
-  content: "";
-  position: absolute;
-  inset: -6px;
-  border: 2px solid var(--ls-info);
-  border-radius: 10px;
-  opacity: 0.8;
-  pointer-events: none;
+.ls-bed--mine {
+  outline: none;
 }
 
 .ls-bed--mine .ls-bed__fill,
@@ -553,7 +578,12 @@
 .ls-doc-rail {
   display: flex;
   flex-direction: column;
+  width: 280px;
+  min-width: 0;
   min-height: 0;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: var(--ls-bg-raise);
   border-right: 1px solid var(--ls-line);
   z-index: 30;
@@ -562,8 +592,11 @@
 
 .ls-doc-rail .ls-lane {
   border-right: 0;
-  flex: 1;
-  min-height: 8rem;
+  flex: 0 0 auto;
+  min-height: 0;
+  width: auto;
+  height: auto;
+  overflow: visible;
 }
 
 .ls-doc {
@@ -571,8 +604,8 @@
   flex-direction: column;
   gap: 0.85rem;
   flex: 0 0 auto;
-  overflow: auto;
-  max-height: 62%;
+  min-height: 0;
+  overflow: visible;
   padding: 0.9rem 0.85rem 1.1rem;
   background: var(--ls-bg-raise);
   color: var(--ls-text);
@@ -685,6 +718,12 @@
   gap: 0.12rem;
 }
 
+.ls-doc__patient strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ls-doc__patient span {
   color: var(--ls-muted);
   font-size: 0.75rem;
@@ -707,10 +746,16 @@
 }
 
 @media (max-width: 1100px) {
-  .ls-body,
-  .ls-body--wide {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(22rem, 1fr) auto;
+  .ls-body {
+    grid-template-columns: 220px minmax(0, 1fr) 260px;
+  }
+
+  .ls-lane {
+    width: 220px;
+  }
+
+  .ls-panel {
+    width: 260px;
   }
 }
 
@@ -722,14 +767,29 @@
   font-size: 0.75rem;
 }
 
-.ls-toast {
-  margin: 0 1rem 0.4rem;
+.ls-floor > .ls-toast {
+  position: absolute;
+  top: 0.7rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  margin: 0;
+  max-width: min(36rem, calc(100% - 2rem));
   padding: 0.45rem 0.7rem;
   border-radius: 8px;
   background: #102033;
   border: 1px solid #3d9eff;
   color: var(--ls-ink);
   font-size: 0.85rem;
+  pointer-events: none;
+}
+
+.ls-panel .ls-toast {
+  position: static;
+  transform: none;
+  margin: 0 0 0.5rem;
+  max-width: none;
+  pointer-events: auto;
 }
 
 .ls-incoming__warn {
@@ -770,11 +830,12 @@
 }
 
 .ls-live-map {
-  height: 200px;
-  margin: 0 1rem 0.5rem;
-  border-radius: 10px;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
   overflow: hidden;
-  border: 1px solid var(--ls-line);
+  border: 0;
+  border-bottom: 1px solid var(--ls-line);
 }
 
 .ls-live-map--full {
@@ -837,7 +898,8 @@
   display: grid;
   place-items: center;
   gap: 0.5rem;
-  min-height: 8rem;
+  min-height: 0;
+  height: 100%;
   padding: 1rem;
   border: 1px solid var(--ls-line);
   border-radius: var(--ls-radius-sm);

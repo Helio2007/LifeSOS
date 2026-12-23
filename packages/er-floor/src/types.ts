@@ -126,3 +126,7 @@ export function floorRoleOf(staff: {
   if ((staff.displayRole ?? "").toLowerCase().includes("head")) return "HEAD_DOCTOR";
   return "DOCTOR";
 }
+
+export function canAssignPatients(role: FloorRole): boolean {
+  return role === "HEAD_DOCTOR" || role === "ADMIN";
+}

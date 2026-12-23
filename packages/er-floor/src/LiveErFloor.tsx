@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CaseStatus, FloorBed, FloorCase, FloorRoomInput, LiveErFloorProps } from "./types";
+import { canAssignPatients } from "./types";
 import { isPersistedBed, mergeFloor } from "./layout";
 import { FloorMap } from "./FloorMap";
 import { IncomingLane } from "./IncomingLane";
@@ -74,7 +75,9 @@ export function LiveErFloor({
   const [sweepId, setSweepId] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<Record<string, Partial<FloorBed>>>({});
   const [localCases, setLocalCases] = useState<FloorCase[]>([]);
+  const [mapCollapsed, setMapCollapsed] = useState(false);
   const prevSig = useRef<Map<string, string>>(new Map());
+  const assignOk = canAssignPatients(role);
 
   const pulse = useCallback((bedId: string, sweep = false) => {
     setRippleId(bedId);
@@ -313,7 +316,7 @@ export function LiveErFloor({
         roomsRef.current.flatMap((room) => room.beds).find((item) => item.id === selectedBedId) ??
         null;
       if (
-        role === "HEAD_DOCTOR" &&
+        assignOk &&
         current &&
         (current.status === "OCCUPIED" || current.status === "RESERVED") &&
         current.emergencyId &&
@@ -336,12 +339,12 @@ export function LiveErFloor({
       setSelectedEmergencyId(null);
       setIncomingId(null);
     },
-    [incoming, requestMove, role, selectedBedId, selectedEmergencyId],
+    [assignOk, incoming, requestMove, selectedBedId, selectedEmergencyId],
   );
 
   const onDropCase = useCallback(
     (bed: FloorBed) => {
-      if (role !== "HEAD_DOCTOR" || (bed.status !== "AVAILABLE" && bed.status !== "RESERVED")) {
+      if (!assignOk || (bed.status !== "AVAILABLE" && bed.status !== "RESERVED")) {
         setDragEmergencyId(null);
         return;
       }
@@ -361,12 +364,12 @@ export function LiveErFloor({
       }
       setDragEmergencyId(null);
     },
-    [dragEmergencyId, occupy, requestMove, role, selectedBedId, selectedEmergencyId, selectedIncoming],
+    [assignOk, dragEmergencyId, occupy, requestMove, selectedBedId, selectedEmergencyId, selectedIncoming],
   );
 
   const confirmAssign = useCallback(() => {
     if (
-      role !== "HEAD_DOCTOR" ||
+      !assignOk ||
       !selectedBed ||
       (selectedBed.status !== "AVAILABLE" && selectedBed.status !== "RESERVED") ||
       !selectedIncoming
@@ -374,7 +377,7 @@ export function LiveErFloor({
       return;
     }
     occupy(selectedBed, selectedIncoming);
-  }, [occupy, role, selectedBed, selectedIncoming]);
+  }, [assignOk, occupy, selectedBed, selectedIncoming]);
 
   const markClean = useCallback(() => {
     if ((role !== "HEAD_DOCTOR" && role !== "ADMIN") || !selectedBed) return;
@@ -419,17 +422,18 @@ export function LiveErFloor({
   );
 
   const moveArmed =
-    role === "HEAD_DOCTOR" &&
+    assignOk &&
     Boolean(selectedEmergencyId) &&
     (selectedBed?.status === "OCCUPIED" || selectedBed?.status === "RESERVED");
-  const assignMode = role === "HEAD_DOCTOR" && (Boolean(selectedIncoming) || moveArmed);
+  const assignMode = assignOk && (Boolean(selectedIncoming) || moveArmed);
   const canTreat =
     (role === "DOCTOR" || role === "HEAD_DOCTOR") &&
     Boolean(selectedBed) &&
     (!zoneCode || role === "HEAD_DOCTOR" || selectedBed?.roomCode === zoneCode);
 
   return (
-    <div className="ls-floor" data-theme={theme}>
+    <div className={`ls-floor${mapCollapsed ? " ls-floor--map-off" : ""}`} data-theme={theme}>
+      {toast || notice ? <p className="ls-toast">{toast ?? notice}</p> : null}
       <header className="ls-bar">
         <div>
           <p className="ls-legend" style={{ marginBottom: 0 }}>
@@ -472,16 +476,18 @@ export function LiveErFloor({
           <button type="button" aria-pressed={theme === "light"} onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}>
             {theme === "dark" ? "Light" : "Dark"}
           </button>
+          <button type="button" aria-pressed={!mapCollapsed} onClick={() => setMapCollapsed((open) => !open)}>
+            {mapCollapsed ? "Show map" : "Hide map"}
+          </button>
           {reconnecting ? <span className="ls-reconnect">Reconnecting…</span> : null}
         </div>
         <StatusLegend />
       </header>
-      {toast || notice ? <p className="ls-toast">{toast ?? notice}</p> : null}
-      {ambulances.length > 0 ? (
+      <div className="ls-floor__map">
         <FloorErrorBoundary name="map">
           <LiveMap ambulances={ambulances} hospitalLat={hospitalLat} hospitalLng={hospitalLng} />
         </FloorErrorBoundary>
-      ) : null}
+      </div>
       <div className={`ls-body${showIncoming ? "" : " ls-body--wide"}`}>
         {showIncoming ? (
           <FloorErrorBoundary name="incoming">
@@ -498,7 +504,7 @@ export function LiveErFloor({
               ambulances={ambulances}
               hospitalLat={hospitalLat}
               hospitalLng={hospitalLng}
-              canAssign={role === "HEAD_DOCTOR"}
+              canAssign={assignOk}
               freeBeds={rooms
                 .flatMap((room) => room.beds)
                 .filter((bed) => bed.status === "AVAILABLE" && isPersistedBed(bed))}
@@ -529,7 +535,7 @@ export function LiveErFloor({
             floorCase={selectedCase}
             incoming={selectedIncoming && !selectedBed ? selectedIncoming : selectedIncoming}
             role={role}
-            assignArmed={Boolean(selectedIncoming) && role === "HEAD_DOCTOR"}
+            assignArmed={Boolean(selectedIncoming) && assignOk}
             canTreat={canTreat}
             moveArmed={moveArmed}
             notice={notice}

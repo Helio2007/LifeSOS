@@ -1,6 +1,8 @@
 import type { FloorBed } from "./types";
 import { initialsOf, priorityTone } from "./types";
-import { FLOOR_H, FLOOR_W } from "./layout";
+
+const BED_W = 56;
+const BED_H = 40;
 
 export function BedSeat({
   bed,
@@ -46,22 +48,28 @@ export function BedSeat({
   const label = `Bed ${bed.bedNumber}, ${bed.roomName}, ${status.toLowerCase().replaceAll("_", " ")}${
     bed.priority ? `, ${bed.priority.toLowerCase()}` : ""
   }`;
+  const disabled = status === "OUT_OF_SERVICE";
 
   return (
-    <button
-      type="button"
+    <g
       className={cls}
-      style={{ left: `${(bed.x / FLOOR_W) * 100}%`, top: `${(bed.y / FLOOR_H) * 100}%` }}
+      transform={`translate(${bed.x} ${bed.y})`}
+      role="button"
+      tabIndex={disabled ? -1 : 0}
       aria-label={label}
       aria-pressed={selected}
-      draggable={status === "OCCUPIED" || status === "RESERVED"}
-      disabled={status === "OUT_OF_SERVICE"}
+      aria-disabled={disabled}
+      // HTML5 drag is used by Incoming / occupied-bed moves; SVG typings omit it.
+      {...({ draggable: status === "OCCUPIED" || status === "RESERVED" } as object)}
       onMouseEnter={() => onHover(bed)}
       onMouseLeave={() => onHover(null)}
       onFocus={() => onHover(bed)}
       onBlur={() => onHover(null)}
-      onClick={() => onSelect(bed)}
+      onClick={() => {
+        if (!disabled) onSelect(bed);
+      }}
       onKeyDown={(event) => {
+        if (disabled) return;
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           onSelect(bed);
@@ -84,7 +92,7 @@ export function BedSeat({
         if (status === "AVAILABLE") onDropCase(bed);
       }}
     >
-      <svg viewBox="0 0 56 40" aria-hidden>
+      <svg x={-BED_W / 2} y={-BED_H / 2} width={BED_W} height={BED_H} viewBox={`0 0 ${BED_W} ${BED_H}`} overflow="visible">
         <defs>
           <pattern
             id={stripeId}
@@ -97,6 +105,21 @@ export function BedSeat({
             <rect width="4" height="8" fill="#f0b429" />
           </pattern>
         </defs>
+        {mine ? (
+          <rect
+            x="-6"
+            y="-6"
+            width="68"
+            height="52"
+            rx="10"
+            fill="none"
+            stroke="var(--ls-info)"
+            strokeWidth="2"
+            opacity="0.8"
+            pointerEvents="none"
+          />
+        ) : null}
+        <rect className="ls-bed__halo" x="-4" y="-4" width="64" height="48" rx="8" />
         <rect
           className="ls-bed__fill"
           x="1.5"
@@ -124,6 +147,6 @@ export function BedSeat({
           </text>
         )}
       </svg>
-    </button>
+    </g>
   );
 }

@@ -23,6 +23,8 @@ body,
 #root {
   margin: 0;
   height: 100%;
+  height: 100vh;
+  overflow: hidden;
   background: var(--bg);
   color: var(--text);
 }
@@ -256,10 +258,11 @@ button:focus-visible {
 }
 
 .shell {
-  height: 100%;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .shell--floor {
@@ -268,10 +271,12 @@ button:focus-visible {
 
 .shell--floor .ls-floor {
   min-height: 0;
+  min-width: 0;
+  height: 100%;
 }
 
 .shell--doctor {
-  grid-template-columns: 18.5rem minmax(0, 1fr);
+  grid-template-columns: 280px minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
 }
 
@@ -282,15 +287,19 @@ button:focus-visible {
 .shell--doctor .ls-doc-rail {
   grid-row: 2;
   min-height: 0;
+  min-width: 0;
 }
 
 .shell--doctor .ls-floor {
   grid-row: 2;
   min-height: 0;
+  min-width: 0;
 }
 
 .shell__main {
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
@@ -298,6 +307,7 @@ button:focus-visible {
 .shell--doctor .shell__main {
   grid-row: 2;
   min-height: 0;
+  min-width: 0;
 }
 
 .pill--warn {

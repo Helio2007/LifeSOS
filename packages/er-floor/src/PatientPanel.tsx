@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { BedStatus, CaseStatus, FloorBed, FloorCase, FloorRole } from "./types";
-import { initialsOf } from "./types";
+import { canAssignPatients, initialsOf } from "./types";
 import { patientNameOf } from "./names";
 
 const STATUSES: CaseStatus[] = ["CREATED", "EN_ROUTE", "ARRIVED", "IN_TREATMENT", "COMPLETED"];
@@ -46,6 +46,7 @@ export function PatientPanel({
   const [note, setNote] = useState("");
   const head = role === "HEAD_DOCTOR";
   const admin = role === "ADMIN";
+  const assignOk = canAssignPatients(role);
   const doctor = role === "DOCTOR" || head;
   const patient = patientNameOf(floorCase) || bed?.patientName || "";
   const incomingName = patientNameOf(incoming);
@@ -65,7 +66,7 @@ export function PatientPanel({
       {notice ? <p className="ls-toast">{notice}</p> : null}
       {!bed && !incoming ? (
         <p className="ls-empty">
-          {head
+          {assignOk
             ? "Select a patient, then click a free bed to move them."
             : "Select a bed in your room."}
         </p>
@@ -152,7 +153,7 @@ export function PatientPanel({
           ) : null}
 
           <div className="ls-actions">
-            {head && assignArmed && bed.status === "AVAILABLE" && incoming ? (
+            {assignOk && assignArmed && bed.status === "AVAILABLE" && incoming ? (
               <button type="button" onClick={onConfirmAssign}>
                 Confirm assign {(incomingName || "patient").split(" ")[0]} → {bed.bedNumber}
               </button>

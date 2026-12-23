@@ -37,7 +37,7 @@ public class ErCommandService {
 
 	@Transactional
 	public ErCaseView reserve(StaffPrincipal actor, UUID emergencyId, UUID toBedId) {
-		access.requireHead(actor);
+		access.requireAssign(actor);
 		if (!access.emergencyExists(emergencyId)) {
 			throw ApiException.notFound("Unknown emergency");
 		}
@@ -119,7 +119,7 @@ public class ErCommandService {
 		if (!access.emergencyExists(emergencyId)) {
 			throw ApiException.notFound("Unknown emergency");
 		}
-		if (!access.isHead(actor) && !"PARAMEDIC".equals(actor.role())) {
+		if (!access.isHead(actor) && !"PARAMEDIC".equals(actor.role()) && !access.canAssign(actor)) {
 			throw ApiException.forbidden("Only a head doctor or the paramedic can mark arrival");
 		}
 		if ("PARAMEDIC".equals(actor.role())) {
@@ -159,7 +159,7 @@ public class ErCommandService {
 
 	@Transactional
 	public ErCaseView move(StaffPrincipal actor, UUID emergencyId, UUID toBedId) {
-		access.requireHead(actor);
+		access.requireAssign(actor);
 		if (!access.emergencyExists(emergencyId)) {
 			throw ApiException.notFound("Unknown emergency");
 		}

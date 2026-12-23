@@ -284,18 +284,21 @@ export default function App() {
             </div>
           </header>
 
-          <AnnouncementBanners
-            items={banners}
-            onAck={(id) => setBanners((prev) => prev.filter((item) => item.id !== id))}
-          />
-          {error ? <p className="error" style={{ padding: "0 1.4rem" }}>{error}</p> : null}
-
-          <CommandFloor
-            overview={overview}
-            role={floorRoleOf(staff)}
-            token={staff.token}
-            onRefresh={() => loadOverview(staff.token)}
-          />
+          <div className="dash__main">
+            <div>
+              <AnnouncementBanners
+                items={banners}
+                onAck={(id) => setBanners((prev) => prev.filter((item) => item.id !== id))}
+              />
+              {error ? <p className="error" style={{ padding: "0 1.4rem" }}>{error}</p> : null}
+            </div>
+            <CommandFloor
+              overview={overview}
+              role={floorRoleOf(staff)}
+              token={staff.token}
+              onRefresh={() => loadOverview(staff.token)}
+            />
+          </div>
         </div>
       )}
     </>
@@ -354,6 +357,27 @@ function CommandFloor({
           onBedStatus={(bed) => {
             void fetch(`${API}/api/admin/beds/${bed.id}`, {
               method: "PATCH",
+              headers: { Authorization: `Bearer ${token}` },
+            }).then(onRefresh);
+          }}
+          onMove={async (emergencyId, bed) => {
+            const res = await fetch(`${API}/api/er/moves`, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ emergencyId, toBedId: bed.id }),
+            });
+            if (!res.ok) {
+              const body = (await res.json().catch(() => ({}))) as { message?: string };
+              throw new Error(body.message || `HTTP ${res.status}`);
+            }
+            onRefresh();
+          }}
+          onArrived={(emergencyId) => {
+            void fetch(`${API}/api/er/emergencies/${emergencyId}/arrived`, {
+              method: "POST",
               headers: { Authorization: `Bearer ${token}` },
             }).then(onRefresh);
           }}

@@ -106,7 +106,12 @@ export function LiveMap({
     }).addTo(map);
     mapRef.current = map;
     const ready = requestAnimationFrame(() => map.invalidateSize());
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    observer.observe(el);
     return () => {
+      observer.disconnect();
       cancelAnimationFrame(ready);
       for (const id of rafs.current) cancelAnimationFrame(id);
       rafs.current = [];

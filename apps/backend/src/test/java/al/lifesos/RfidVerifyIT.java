@@ -15,6 +15,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import al.lifesos.demo.DemoProperties;
 import al.lifesos.er.ErAccess;
 import al.lifesos.rfid.RfidException;
 import al.lifesos.rfid.RfidService;
@@ -42,7 +43,7 @@ class RfidVerifyIT {
 		Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate();
 		jdbc = new JdbcTemplate(ds);
 		jwt = new JwtService("lifesos-demo-hmac-not-for-production-use-32", 3600);
-		rfid = new RfidService(jdbc, jwt, new ErAccess(jdbc));
+		rfid = new RfidService(jdbc, jwt, new ErAccess(jdbc, new DemoProperties()));
 	}
 
 	@Test
