@@ -315,6 +315,12 @@ button:focus-visible {
   color: var(--amber);
 }
 
+.pill--ok {
+  background: #102a24;
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
 .topbar {
   display: flex;
   justify-content: space-between;

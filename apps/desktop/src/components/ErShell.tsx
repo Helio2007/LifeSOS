@@ -89,8 +89,13 @@ export function ErShell() {
         </div>
         <div className="topbar__meta">
           <span className="clock">{clock.toLocaleTimeString()}</span>
-          <span className="pill">{USE_MOCK ? "Mock API" : "Live"}</span>
-          {reconnecting ? <span className="pill pill--warn">Reconnecting…</span> : null}
+          {USE_MOCK ? (
+            <span className="pill">Mock API</span>
+          ) : reconnecting ? (
+            <span className="pill pill--warn">Reconnecting</span>
+          ) : (
+            <span className="pill pill--ok">Connected</span>
+          )}
           {staff ? (
             <span className="who">
               <span className="avatar">{staff.initials ?? staff.name.slice(0, 2)}</span>

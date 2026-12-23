@@ -18,6 +18,9 @@ class WsDestinationsTest {
 		assertThat(WsDestinations.allowed("ADMIN", "/topic/er")).isFalse();
 		assertThat(WsDestinations.allowed("ADMIN", "/topic/command")).isTrue();
 		assertThat(WsDestinations.allowed("PARAMEDIC", "/topic/er")).isFalse();
+		assertThat(WsDestinations.allowed("HEAD_DOCTOR", "/topic/chat")).isTrue();
+		assertThat(WsDestinations.allowed("ADMIN", "/topic/chat")).isTrue();
+		assertThat(WsDestinations.allowed("PARAMEDIC", "/topic/chat")).isFalse();
 	}
 
 }

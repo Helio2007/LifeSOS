@@ -482,7 +482,11 @@ export function LiveErFloor({
               {mapCollapsed ? "Show map" : "Hide map"}
             </button>
           ) : null}
-          {reconnecting ? <span className="ls-reconnect">Reconnecting…</span> : null}
+          {reconnecting ? (
+            <span className="ls-reconnect">Reconnecting</span>
+          ) : (
+            <span className="ls-connected">Connected</span>
+          )}
         </div>
         <StatusLegend />
       </header>

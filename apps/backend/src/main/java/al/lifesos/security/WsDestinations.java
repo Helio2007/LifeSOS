@@ -4,6 +4,7 @@ public final class WsDestinations {
 
 	public static final String ER_ALERTS = "/topic/er";
 	public static final String COMMAND_CENTER = "/topic/command";
+	public static final String CHAT = "/topic/chat";
 
 	private WsDestinations() {
 	}
@@ -20,6 +21,9 @@ public final class WsDestinations {
 		}
 		if (destination.startsWith(COMMAND_CENTER)) {
 			return "ADMIN".equals(dbRole);
+		}
+		if (destination.startsWith(CHAT)) {
+			return "ADMIN".equals(dbRole) || "DOCTOR".equals(dbRole) || "HEAD_DOCTOR".equals(dbRole);
 		}
 		return false;
 	}
