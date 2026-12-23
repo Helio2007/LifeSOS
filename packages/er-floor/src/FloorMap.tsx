@@ -54,9 +54,10 @@ export function FloorMap({
         </defs>
         <rect className="ls-floor-base" width={FLOOR_W} height={FLOOR_H} />
         <rect width={FLOOR_W} height={FLOOR_H} fill="url(#ls-grid)" />
-        <rect className="ls-corridor" x="628" y="48" width="36" height="528" rx="4" />
-        <rect className="ls-corridor" x="36" y="560" width="1208" height="20" rx="3" />
-        <text className="ls-corridor__label" x="646" y="300" transform="rotate(-90 646 300)">
+        <rect className="ls-corridor" x="308" y="36" width="24" height="648" rx="4" />
+        <rect className="ls-corridor" x="792" y="36" width="24" height="648" rx="4" />
+        <rect className="ls-corridor" x="332" y="348" width="460" height="24" rx="3" />
+        <text className="ls-corridor__label" x="320" y="360" transform="rotate(-90 320 360)">
           CORRIDOR
         </text>
         {rooms.map((room) => (

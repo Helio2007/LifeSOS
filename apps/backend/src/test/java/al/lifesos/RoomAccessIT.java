@@ -98,7 +98,7 @@ class RoomAccessIT {
 		String token = token("0031363844", "DESKTOP");
 		mvc.perform(get("/api/er/rooms").header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(2))
+				.andExpect(jsonPath("$.length()").value(4))
 				.andExpect(jsonPath("$[0].code").value("ER-A"))
 				.andExpect(jsonPath("$[1].code").value("ER-B"));
 		mvc.perform(get("/api/er/emergencies/" + BESNIK).header("Authorization", "Bearer " + token))
@@ -108,7 +108,7 @@ class RoomAccessIT {
 		mvc.perform(get("/api/er/me").header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.displayRole").value("Head doctor"))
-				.andExpect(jsonPath("$.myRooms.length()").value(2));
+				.andExpect(jsonPath("$.myRooms.length()").value(4));
 	}
 
 	@Test
