@@ -50,29 +50,6 @@
   --ls-mono: "Cascadia Mono", "SF Mono", "Consolas", ui-monospace, monospace;
 }
 
-[data-theme="light"] {
-  color-scheme: light;
-  --ls-bg: #e8eef4;
-  --ls-bg-raise: #f4f7fa;
-  --ls-bg-panel: #ffffff;
-  --ls-line: #c5d2de;
-  --ls-text: #102033;
-  --ls-ink: #102033;
-  --ls-muted: #5b7388;
-  --ls-bg-elev: #e8f1f7;
-  --ls-floor: #dfe7ee;
-  --ls-corridor: #cfd9e4;
-  --ls-zone: rgba(255, 255, 255, 0.72);
-  --ls-wall: #5a738a;
-  --ls-grid: rgba(16, 32, 51, 0.06);
-  --ls-reserved: #0b6e99;
-  --ls-info: #0b6e99;
-  --ls-focus: #0b6e99;
-  --ls-available: #0f8a68;
-  --ls-shadow: 0 12px 28px rgba(16, 32, 51, 0.12);
-  --ls-shadow-bed: 0 4px 12px rgba(16, 32, 51, 0.12);
-}
-
 button,
 .btn,
 select {
