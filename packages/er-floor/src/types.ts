@@ -81,6 +81,7 @@ export interface LiveErFloorProps {
   onRoomFilter?: (code: string) => void;
   mineBedIds?: string[];
   showIncoming?: boolean;
+  showLiveMap?: boolean;
   ambulances?: import("./LiveMap").AmbulanceMarker[];
   hospitalLat?: number;
   hospitalLng?: number;

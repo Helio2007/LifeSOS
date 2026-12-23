@@ -37,6 +37,14 @@ h3 {
   padding: var(--ls-space-6);
 }
 
+.demo-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.85rem;
+  justify-content: center;
+}
+
 .dash {
   height: 100vh;
   overflow: hidden;
@@ -58,20 +66,30 @@ h3 {
   min-width: 0;
   overflow: hidden;
   display: grid;
-  grid-template-rows: 220px auto minmax(0, 1fr);
+  grid-template-rows: minmax(280px, 32vh) auto minmax(0, 1fr);
   gap: 0.75rem;
   padding: 0.75rem 1.2rem 1.4rem;
+}
+
+.command__map {
+  min-height: 280px;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--ls-line, #1e3344);
+  border-radius: 10px;
+}
+
+.command__map .ls-live-map,
+.command__map [data-map="full"] {
+  min-height: 280px;
+  height: 100%;
 }
 
 .command .ls-floor {
   min-height: 0;
   min-width: 0;
   height: 100%;
-}
-
-.command .ls-live-map {
-  height: 100%;
-  min-height: 0;
 }
 
 .command__panels {

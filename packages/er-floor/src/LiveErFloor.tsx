@@ -42,6 +42,7 @@ export function LiveErFloor({
   onRoomFilter,
   mineBedIds = [],
   showIncoming = true,
+  showLiveMap = true,
   ambulances = [],
   hospitalLat,
   hospitalLng,
@@ -75,7 +76,7 @@ export function LiveErFloor({
   const [sweepId, setSweepId] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<Record<string, Partial<FloorBed>>>({});
   const [localCases, setLocalCases] = useState<FloorCase[]>([]);
-  const [mapCollapsed, setMapCollapsed] = useState(false);
+  const [mapCollapsed, setMapCollapsed] = useState(!showLiveMap);
   const prevSig = useRef<Map<string, string>>(new Map());
   const assignOk = canAssignPatients(role);
 
@@ -476,17 +477,21 @@ export function LiveErFloor({
           <button type="button" aria-pressed={theme === "light"} onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}>
             {theme === "dark" ? "Light" : "Dark"}
           </button>
-          <button type="button" aria-pressed={!mapCollapsed} onClick={() => setMapCollapsed((open) => !open)}>
-            {mapCollapsed ? "Show map" : "Hide map"}
-          </button>
+          {showLiveMap ? (
+            <button type="button" aria-pressed={!mapCollapsed} onClick={() => setMapCollapsed((open) => !open)}>
+              {mapCollapsed ? "Show map" : "Hide map"}
+            </button>
+          ) : null}
           {reconnecting ? <span className="ls-reconnect">Reconnecting…</span> : null}
         </div>
         <StatusLegend />
       </header>
       <div className="ls-floor__map">
-        <FloorErrorBoundary name="map">
-          <LiveMap ambulances={ambulances} hospitalLat={hospitalLat} hospitalLng={hospitalLng} />
-        </FloorErrorBoundary>
+        {showLiveMap ? (
+          <FloorErrorBoundary name="map">
+            <LiveMap ambulances={ambulances} hospitalLat={hospitalLat} hospitalLng={hospitalLng} />
+          </FloorErrorBoundary>
+        ) : null}
       </div>
       <div className={`ls-body${showIncoming ? "" : " ls-body--wide"}`}>
         {showIncoming ? (

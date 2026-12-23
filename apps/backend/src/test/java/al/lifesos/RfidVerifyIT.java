@@ -131,4 +131,50 @@ class RfidVerifyIT {
 				.isEqualTo("CARD_REVOKED");
 	}
 
+	@Test
+	void everyActiveCardBelongsToOneUserAndOneRole() {
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM rfid_cards WHERE user_id IS NULL", Long.class)).isZero();
+		assertThat(jdbc.queryForObject(
+				"""
+						SELECT count(*) FROM (
+						    SELECT user_id FROM rfid_cards
+						     WHERE status = 'ACTIVE'
+						     GROUP BY user_id
+						    HAVING count(*) > 1
+						) duplicates
+						""",
+				Long.class)).isZero();
+		assertThat(jdbc.queryForObject(
+				"""
+						SELECT count(*) FROM rfid_cards c
+						JOIN users u ON u.id = c.user_id
+						WHERE c.uid = '0031363844' AND c.status = 'ACTIVE' AND u.role = 'HEAD_DOCTOR'
+						""",
+				Long.class)).isEqualTo(1L);
+	}
+
+	@Test
+	void bindKeepsAtMostOneActiveCardPerUser() {
+		rfid.bind("04CC11DD22", "dr.genti.marku");
+		assertThat(jdbc.queryForObject(
+				"""
+						SELECT count(*) FROM rfid_cards
+						 WHERE user_id = '10000000-0000-0000-0000-000000000003' AND status = 'ACTIVE'
+						""",
+				Long.class)).isEqualTo(1L);
+		assertThat(jdbc.queryForObject(
+				"SELECT uid FROM rfid_cards WHERE user_id = '10000000-0000-0000-0000-000000000003' AND status = 'ACTIVE'",
+				String.class)).isEqualTo("04CC11DD22");
+		rfid.bind("04E5F6A7B8", "dr.genti.marku");
+		assertThat(jdbc.queryForObject(
+				"""
+						SELECT count(*) FROM rfid_cards
+						 WHERE user_id = '10000000-0000-0000-0000-000000000003' AND status = 'ACTIVE'
+						""",
+				Long.class)).isEqualTo(1L);
+		assertThat(jdbc.queryForObject(
+				"SELECT uid FROM rfid_cards WHERE user_id = '10000000-0000-0000-0000-000000000003' AND status = 'ACTIVE'",
+				String.class)).isEqualTo("04E5F6A7B8");
+	}
+
 }
