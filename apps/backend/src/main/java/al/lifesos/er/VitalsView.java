@@ -7,5 +7,6 @@ public record VitalsView(
 		int spo2Percent,
 		int respiratoryRate,
 		double temperatureC,
-		String recordedAt) {
+		String recordedAt,
+		String consciousness) {
 }

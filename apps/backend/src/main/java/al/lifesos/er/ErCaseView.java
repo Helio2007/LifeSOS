@@ -24,5 +24,6 @@ public record ErCaseView(
 		Double latitude,
 		Double longitude,
 		boolean noBedAssigned,
-		String origin) {
+		String origin,
+		String incidentType) {
 }

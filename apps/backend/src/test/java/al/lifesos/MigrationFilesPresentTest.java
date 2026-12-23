@@ -20,6 +20,7 @@ class MigrationFilesPresentTest {
 		assertThat(new ClassPathResource("db/migration/V9__er_floor_36_beds.sql").exists()).isTrue();
 		assertThat(new ClassPathResource("db/migration/V10__three_cleaning_beds.sql").exists()).isTrue();
 		assertThat(new ClassPathResource("db/migration/V11__chat_channels_notes.sql").exists()).isTrue();
+		assertThat(new ClassPathResource("db/migration/V12__dispatch_incident_avpu.sql").exists()).isTrue();
 	}
 
 }

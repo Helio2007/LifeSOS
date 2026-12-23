@@ -30,7 +30,8 @@ public class ErEventPublisher {
 		if (zoneCode != null && !zoneCode.isBlank()) {
 			messaging.convertAndSend(WsDestinations.ER_ALERTS + "/" + zoneCode, (Object) event);
 		}
-		else if ("announcement".equals(type)) {
+		else if ("announcement".equals(type) || "emergency.created".equals(type)
+				|| "ambulance.location".equals(type)) {
 			List<String> codes = jdbc.queryForList("SELECT code FROM hospital_zones", String.class);
 			for (String code : codes) {
 				messaging.convertAndSend(WsDestinations.ER_ALERTS + "/" + code, (Object) event);

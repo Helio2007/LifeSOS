@@ -647,6 +647,7 @@ export function toFloorCases(
     longitude?: number | null;
     noBedAssigned?: boolean;
     origin?: string | null;
+    incidentType?: string | null;
     patient?: { id?: string; fullName?: string | null; age?: number; sex?: string } | null;
     symptoms?: string[];
     vitals?: FloorCase["vitals"] | null;
@@ -674,6 +675,7 @@ export function toFloorCases(
     longitude: row.longitude,
     noBedAssigned: row.noBedAssigned,
     origin: row.origin,
+    incidentType: row.incidentType,
     patient: row.patient,
     symptoms: row.symptoms,
     vitals: row.vitals,

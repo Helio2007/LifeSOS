@@ -209,7 +209,7 @@ public class ErQueryService {
 	private String caseSql() {
 		return """
 				SELECT e.id, e.case_number, e.status, e.priority, e.created_at, e.updated_at,
-				       e.estimated_arrival_at, e.chief_complaint, e.origin,
+				       e.estimated_arrival_at, e.chief_complaint, e.origin, e.incident_type,
 				       z.code AS zone_code, b.bed_number, b.status AS bed_status, a.vehicle_code,
 				       a.latitude, a.longitude,
 				       p.id AS patient_id, p.first_name, p.last_name, p.is_unidentified,
@@ -264,7 +264,8 @@ public class ErQueryService {
 					number(row.get("latitude")),
 					number(row.get("longitude")),
 					inbound && row.get("bed_number") == null,
-					string(row.get("origin"))));
+					string(row.get("origin")),
+					string(row.get("incident_type"))));
 		}
 		return out;
 	}
@@ -287,7 +288,8 @@ public class ErQueryService {
 	private VitalsView latestVitals(UUID emergencyId) {
 		List<VitalsView> rows = jdbc.query(
 				"""
-						SELECT heart_rate, systolic_bp, diastolic_bp, spo2, respiratory_rate, temperature_c, recorded_at
+						SELECT heart_rate, systolic_bp, diastolic_bp, spo2, respiratory_rate, temperature_c,
+						       recorded_at, consciousness
 						FROM vital_signs WHERE emergency_id = ? ORDER BY recorded_at DESC LIMIT 1
 						""",
 				(rs, i) -> new VitalsView(
@@ -297,10 +299,11 @@ public class ErQueryService {
 						rs.getInt("spo2"),
 						rs.getInt("respiratory_rate"),
 						rs.getDouble("temperature_c"),
-						iso(rs.getTimestamp("recorded_at"))),
+						iso(rs.getTimestamp("recorded_at")),
+						rs.getString("consciousness")),
 				emergencyId);
 		if (rows.isEmpty()) {
-			return new VitalsView(0, 0, 0, 0, 0, 0, iso(java.time.Instant.now()));
+			return new VitalsView(0, 0, 0, 0, 0, 0, iso(java.time.Instant.now()), null);
 		}
 		return rows.get(0);
 	}

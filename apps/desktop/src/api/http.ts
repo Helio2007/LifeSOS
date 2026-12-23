@@ -52,6 +52,7 @@ interface BackendCase {
   longitude?: number | null;
   noBedAssigned?: boolean;
   origin?: string | null;
+  incidentType?: string | null;
   patient?: Emergency["patient"] | null;
   symptoms: string[];
   vitals: Emergency["vitals"];
@@ -116,6 +117,7 @@ function toEmergency(row: BackendCase): Emergency {
     longitude: row.longitude,
     noBedAssigned: row.noBedAssigned,
     origin: row.origin,
+    incidentType: row.incidentType,
   };
 }
 

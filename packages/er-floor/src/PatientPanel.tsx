@@ -79,10 +79,47 @@ export function PatientPanel({
             {incomingName || "Incoming patient"}
           </h2>
           <p className="ls-empty">
+            {incoming.incidentType ? `${incoming.incidentType} · ` : ""}
             {String(incoming.priority ?? "").replaceAll("_", " ")}
             {incoming.status ? ` · ${String(incoming.status).replaceAll("_", " ")}` : ""}
             {incoming.ambulanceId ? ` · ${incoming.ambulanceId}` : ""}
+            {incoming.patient?.age != null ? ` · ${incoming.patient.age}y` : ""}
+            {incoming.patient?.sex ? ` · ${incoming.patient.sex}` : ""}
           </p>
+          {incoming.vitals ? (
+            <div className="ls-vitals">
+              <div>
+                <span>HR</span>
+                <b>{incoming.vitals.heartRateBpm}</b>
+              </div>
+              <div>
+                <span>BP</span>
+                <b>
+                  {incoming.vitals.systolicMmhg}/{incoming.vitals.diastolicMmhg}
+                </b>
+              </div>
+              <div>
+                <span>SpO2</span>
+                <b>{incoming.vitals.spo2Percent}%</b>
+              </div>
+              <div>
+                <span>Temp</span>
+                <b>{incoming.vitals.temperatureC}°C</b>
+              </div>
+              {incoming.vitals.consciousness ? (
+                <div>
+                  <span>AVPU</span>
+                  <b>{incoming.vitals.consciousness}</b>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {(incoming.symptoms ?? []).length > 0 ? (
+            <p className="ls-empty">{incoming.symptoms?.join(" · ")}</p>
+          ) : null}
+          {(incoming.notes ?? []).length > 0 ? (
+            <p className="ls-empty">{incoming.notes?.map((note) => note.text).join(" · ")}</p>
+          ) : null}
           <p className="ls-empty">No bed assigned yet. Choose a free bed to reserve it.</p>
           <div className="ls-actions">
             <button type="button" onClick={onClose}>
@@ -111,6 +148,10 @@ export function PatientPanel({
             </p>
           ) : null}
 
+          {floorCase?.incidentType ? (
+            <p className="ls-empty">Incident · {floorCase.incidentType}</p>
+          ) : null}
+
           {floorCase?.vitals ? (
             <div className="ls-vitals">
               <div>
@@ -127,7 +168,24 @@ export function PatientPanel({
                 <span>SpO2</span>
                 <b>{floorCase.vitals.spo2Percent}%</b>
               </div>
+              <div>
+                <span>Temp</span>
+                <b>{floorCase.vitals.temperatureC}°C</b>
+              </div>
+              {floorCase.vitals.consciousness ? (
+                <div>
+                  <span>AVPU</span>
+                  <b>{floorCase.vitals.consciousness}</b>
+                </div>
+              ) : null}
             </div>
+          ) : null}
+
+          {(floorCase?.symptoms ?? []).length > 0 ? (
+            <p className="ls-empty">{floorCase?.symptoms?.join(" · ")}</p>
+          ) : null}
+          {(floorCase?.notes ?? []).length > 0 ? (
+            <p className="ls-empty">{floorCase?.notes?.map((note) => note.text).join(" · ")}</p>
           ) : null}
 
           {floorCase ? (

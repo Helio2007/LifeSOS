@@ -323,7 +323,7 @@ export function ErProvider({ children }: { children: ReactNode }) {
       onEvent: (event) => {
         const type = String(event.type ?? "");
         const payload = (event.payload ?? {}) as Record<string, unknown>;
-        if (type === WS_EVENTS.EMERGENCY_CREATED && isHead) {
+        if (type === WS_EVENTS.EMERGENCY_CREATED) {
           const incoming = payload as unknown as Emergency;
           if (incoming?.id) {
             setPendingAlert(incoming);

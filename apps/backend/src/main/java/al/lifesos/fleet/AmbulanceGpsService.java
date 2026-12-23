@@ -95,6 +95,12 @@ public class AmbulanceGpsService {
 	/** Same write + WebSocket path the mobile GPS uses; demo simulator calls this. */
 	@Transactional
 	public LocationFix persist(StaffPrincipal actor, UUID ambulanceId, LocationBody body) {
+		return persist(actor, ambulanceId, body, null, true);
+	}
+
+	@Transactional
+	public LocationFix persist(
+			StaffPrincipal actor, UUID ambulanceId, LocationBody body, Integer etaMinutes, boolean autoArrive) {
 		if (body == null || body.lat() == null || body.lng() == null) {
 			throw ApiException.badRequest("lat and lng are required");
 		}
@@ -120,7 +126,7 @@ public class AmbulanceGpsService {
 						WHERE id = ?
 						""",
 				lat, lng, Timestamp.from(now), ambulanceId);
-		int eta = hospital.etaMinutes(lat, lng, body.speed());
+		int eta = etaMinutes != null ? Math.max(0, etaMinutes) : hospital.etaMinutes(lat, lng, body.speed());
 		double meters = hospital.metersTo(lat, lng);
 		LocationFix fix = new LocationFix(
 				ambulanceId,
@@ -137,7 +143,7 @@ public class AmbulanceGpsService {
 						""",
 				ambulanceId);
 		UUID emergencyId = inbound.isEmpty() ? null : (UUID) inbound.get(0).get("id");
-		if (emergencyId != null) {
+		if (emergencyId != null && etaMinutes == null) {
 			jdbc.update(
 					"UPDATE emergencies SET estimated_arrival_at = ?, updated_at = now() WHERE id = ?",
 					Timestamp.from(now.plusSeconds(eta * 60L)), emergencyId);
@@ -160,7 +166,7 @@ public class AmbulanceGpsService {
 		String zone = zoneOf(emergencyId);
 		events.publish("ambulance.location", zone, payload);
 
-		if (emergencyId != null && meters <= hospital.geofenceMeters()
+		if (autoArrive && emergencyId != null && meters <= hospital.geofenceMeters()
 				&& "EN_ROUTE".equals(String.valueOf(inbound.get(0).get("status")))) {
 			commands.arrive(actor, emergencyId);
 		}

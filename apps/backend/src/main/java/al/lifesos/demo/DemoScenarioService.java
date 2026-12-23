@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import al.lifesos.admin.AdminCommandService;
+import al.lifesos.admin.DispatchIncomingService;
 import al.lifesos.er.ErEventPublisher;
 import al.lifesos.er.ErQueryService;
 import al.lifesos.fleet.AmbulanceGpsService;
@@ -43,6 +44,7 @@ public class DemoScenarioService {
 	private final AdminCommandService admin;
 	private final ErEventPublisher events;
 	private final ErQueryService queries;
+	private final DispatchIncomingService dispatchIncoming;
 	private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(r -> {
 		Thread thread = new Thread(r, "lifesos-demo");
 		thread.setDaemon(true);
@@ -62,12 +64,14 @@ public class DemoScenarioService {
 			AmbulanceGpsService gps,
 			AdminCommandService admin,
 			ErEventPublisher events,
-			ErQueryService queries) {
+			ErQueryService queries,
+			DispatchIncomingService dispatchIncoming) {
 		this.jdbc = jdbc;
 		this.gps = gps;
 		this.admin = admin;
 		this.events = events;
 		this.queries = queries;
+		this.dispatchIncoming = dispatchIncoming;
 	}
 
 	public synchronized Map<String, Object> start(int requestedSpeed) {
@@ -119,6 +123,7 @@ public class DemoScenarioService {
 			future.cancel(false);
 			future = null;
 		}
+		dispatchIncoming.cancelAll();
 		clearDemoRows();
 		completeStrayInbound();
 		jdbc.update("UPDATE ambulances SET status = 'AVAILABLE' WHERE vehicle_code IN ('AMB-01','AMB-02')");
@@ -242,9 +247,7 @@ public class DemoScenarioService {
 						  AND id NOT IN (
 						    '60000000-0000-0000-0000-000000000001',
 						    '60000000-0000-0000-0000-000000000002',
-						    '60000000-0000-0000-0000-000000000003',
-						    '60000000-0000-0000-0000-00000000aa01',
-						    '60000000-0000-0000-0000-00000000aa02'
+						    '60000000-0000-0000-0000-000000000003'
 						  )
 						""",
 				UUID.class);
@@ -274,17 +277,20 @@ public class DemoScenarioService {
 						next, next, next, next, id);
 				index++;
 			}
+			jdbc.update(
+					"""
+							UPDATE beds b
+							SET status = CASE WHEN b.status = 'RESERVED' THEN 'AVAILABLE' ELSE 'NEEDS_CLEANING' END,
+							    status_changed_at = now(), updated_at = now(), version = version + 1
+							WHERE b.id = (SELECT assigned_bed_id FROM emergencies WHERE id = ?)
+							  AND b.status IN ('RESERVED', 'OCCUPIED')
+							""",
+					id);
+			jdbc.update("UPDATE emergencies SET assigned_bed_id = NULL, updated_at = now() WHERE id = ?", id);
 		}
 	}
 
 	private void clearDemoRows() {
-		for (UUID emergency : List.of(E1, E2)) {
-			jdbc.update("DELETE FROM emergency_status_history WHERE emergency_id = ?", emergency);
-			jdbc.update("DELETE FROM clinical_notes WHERE emergency_id = ?", emergency);
-			jdbc.update("DELETE FROM treatments WHERE emergency_id = ?", emergency);
-			jdbc.update("DELETE FROM vital_signs WHERE emergency_id = ?", emergency);
-			jdbc.update("DELETE FROM emergencies WHERE id = ?", emergency);
-		}
 		jdbc.update("DELETE FROM ambulance_locations WHERE ambulance_id IN (?, ?)", AMB1, AMB2);
 	}
 
