@@ -42,8 +42,21 @@ export function FloorMap({
           <pattern id="ls-grid" width="28" height="28" patternUnits="userSpaceOnUse">
             <path d="M 28 0 L 0 0 0 28" fill="none" stroke="var(--ls-grid)" strokeWidth="1" />
           </pattern>
+          <pattern id="ls-room-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+            <path d="M 22 0 L 0 0 0 22" fill="none" stroke="var(--ls-grid)" strokeWidth="1" />
+          </pattern>
+          <radialGradient id="ls-floor-vignette" cx="50%" cy="46%" r="72%">
+            <stop offset="55%" stopColor="#000000" stopOpacity="0" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.38" />
+          </radialGradient>
         </defs>
+        <rect className="ls-floor-base" width={FLOOR_W} height={FLOOR_H} />
         <rect width={FLOOR_W} height={FLOOR_H} fill="url(#ls-grid)" />
+        <rect className="ls-corridor" x="628" y="48" width="36" height="528" rx="4" />
+        <rect className="ls-corridor" x="36" y="560" width="1208" height="20" rx="3" />
+        <text className="ls-corridor__label" x="646" y="300" transform="rotate(-90 646 300)">
+          CORRIDOR
+        </text>
         {rooms.map((room) => (
           <RoomZone key={room.code} room={room} />
         ))}
@@ -62,6 +75,7 @@ export function FloorMap({
             onHover={setHover}
           />
         ))}
+        <rect width={FLOOR_W} height={FLOOR_H} fill="url(#ls-floor-vignette)" pointerEvents="none" />
       </svg>
       {hover ? <BedTooltip bed={hover} /> : null}
     </div>

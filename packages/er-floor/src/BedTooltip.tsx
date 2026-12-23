@@ -1,5 +1,5 @@
 import type { FloorBed } from "./types";
-import { initialsOf } from "./types";
+import { initialsOf, priorityTone } from "./types";
 import { FLOOR_H, FLOOR_W } from "./layout";
 
 function timeInBed(iso: string | null | undefined): string {
@@ -12,22 +12,24 @@ function timeInBed(iso: string | null | undefined): string {
 }
 
 export function BedTooltip({ bed }: { bed: FloorBed }) {
+  const tone = bed.priority ? priorityTone(bed.priority) : "neutral";
+  const status = String(bed.status).replaceAll("_", " ");
   return (
     <div
-      className="ls-tip"
+      className={`ls-tip ls-tip--${tone}`}
       role="tooltip"
       style={{ left: `${(bed.x / FLOOR_W) * 100 + 3}%`, top: `${(bed.y / FLOOR_H) * 100 - 8}%` }}
     >
       <b>
         {bed.bedNumber} · {bed.roomCode}
       </b>
-      <span>{String(bed.status).replaceAll("_", " ")}</span>
+      <span>{status}</span>
       {bed.patientName ? (
         <span>
           {initialsOf(bed.patientName)} · {bed.patientName}
         </span>
       ) : null}
-      {bed.priority ? <span>{bed.priority}</span> : null}
+      {bed.priority ? <span className={`ls-tip__pri ls-tip__pri--${tone}`}>{bed.priority}</span> : null}
       <span>Time in bed {timeInBed(bed.statusChangedAt)}</span>
     </div>
   );

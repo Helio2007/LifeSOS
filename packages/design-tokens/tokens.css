@@ -3,8 +3,10 @@
   --ls-bg: #070b10;
   --ls-bg-raise: #0e1620;
   --ls-bg-panel: #121c28;
+  --ls-bg-elev: #173044;
   --ls-line: #2a3d52;
   --ls-text: #f3f7fb;
+  --ls-ink: #f3f7fb;
   --ls-muted: #93a8bc;
   --ls-critical: #ff2d2d;
   --ls-critical-deep: #7a101c;
@@ -14,10 +16,12 @@
   --ls-focus: #7ad3ff;
   --ls-urgent: #f0b429;
   --ls-available: #3ee0b0;
+  --ls-reserved: #3d9eff;
   --ls-floor: #0a1018;
-  --ls-zone: rgba(18, 28, 40, 0.28);
-  --ls-wall: rgba(90, 120, 150, 0.55);
-  --ls-grid: rgba(255, 255, 255, 0.04);
+  --ls-corridor: #0d1520;
+  --ls-zone: rgba(14, 24, 36, 0.72);
+  --ls-wall: #6a849c;
+  --ls-grid: rgba(255, 255, 255, 0.035);
   --ls-space-1: 0.25rem;
   --ls-space-2: 0.5rem;
   --ls-space-3: 0.75rem;
@@ -27,17 +31,18 @@
   --ls-radius: 8px;
   --ls-radius-sm: 4px;
   --ls-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
-  --ls-shadow-bed: 0 6px 18px rgba(0, 0, 0, 0.35);
+  --ls-shadow-bed: 0 8px 18px rgba(0, 0, 0, 0.45);
+  --ls-shadow-lift: 0 14px 28px rgba(0, 0, 0, 0.5);
   --ls-type-xs: 0.75rem;
   --ls-type-sm: 0.9rem;
   --ls-type-md: 1.05rem;
   --ls-type-lg: 1.45rem;
   --ls-type-xl: 2rem;
   --ls-type-hero: 2.6rem;
-  --ls-motion: 180ms;
-  --ls-motion-hover: 180ms;
+  --ls-motion: 200ms;
+  --ls-motion-hover: 200ms;
   --ls-motion-state: 360ms;
-  --ls-motion-panel: 340ms;
+  --ls-motion-panel: 380ms;
   --ls-motion-slow: 1400ms;
   --ls-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --ls-spring: cubic-bezier(0.22, 1, 0.36, 1);
@@ -52,16 +57,53 @@
   --ls-bg-panel: #ffffff;
   --ls-line: #c5d2de;
   --ls-text: #102033;
+  --ls-ink: #102033;
   --ls-muted: #5b7388;
+  --ls-bg-elev: #e8f1f7;
   --ls-floor: #dfe7ee;
-  --ls-zone: rgba(255, 255, 255, 0.58);
-  --ls-wall: rgba(40, 70, 100, 0.35);
+  --ls-corridor: #cfd9e4;
+  --ls-zone: rgba(255, 255, 255, 0.72);
+  --ls-wall: #5a738a;
   --ls-grid: rgba(16, 32, 51, 0.06);
+  --ls-reserved: #0b6e99;
   --ls-info: #0b6e99;
   --ls-focus: #0b6e99;
   --ls-available: #0f8a68;
   --ls-shadow: 0 12px 28px rgba(16, 32, 51, 0.12);
   --ls-shadow-bed: 0 4px 12px rgba(16, 32, 51, 0.12);
+}
+
+button,
+.btn,
+select {
+  transition:
+    transform var(--ls-motion-hover) var(--ls-ease),
+    background-color var(--ls-motion-hover) var(--ls-ease),
+    border-color var(--ls-motion-hover) var(--ls-ease),
+    box-shadow var(--ls-motion-hover) var(--ls-ease),
+    filter var(--ls-motion-hover) var(--ls-ease),
+    color var(--ls-motion-hover) var(--ls-ease);
+}
+
+button:hover:not(:disabled):not([aria-disabled="true"]),
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+
+button:active:not(:disabled):not([aria-disabled="true"]),
+.btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+  filter: brightness(0.98);
+  box-shadow: none;
+}
+
+.rfid-hidden:hover,
+.rfid-hidden:active {
+  transform: none;
+  filter: none;
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
