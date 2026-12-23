@@ -1,5 +1,6 @@
-import type { RfidVerifyRequest, RfidVerifyResponse } from "@lifesos/contracts";
+import type { Emergency, RfidVerifyRequest, RfidVerifyResponse } from "@lifesos/contracts";
 import { ApiError } from "../mock/inProcessApi";
+import type { ErRoomView } from "./rooms";
 
 export const API_BASE = (
   (import.meta.env.VITE_API_BASE as string | undefined) || "http://127.0.0.1:8080"
@@ -26,6 +27,25 @@ export interface BindTarget {
   username: string;
   name: string;
   role: string;
+}
+
+interface BackendCase {
+  id: string;
+  status: Emergency["status"];
+  createdAt: string;
+  updatedAt: string;
+  eta?: string | null;
+  zoneCode?: string | null;
+  bedNumber?: string | null;
+  assignedDoctor?: string | null;
+  assignedDoctorId?: string | null;
+  ambulanceId?: string;
+  critical?: boolean;
+  priority?: Emergency["priority"];
+  patient: Emergency["patient"];
+  symptoms: string[];
+  vitals: Emergency["vitals"];
+  notes: Emergency["notes"];
 }
 
 async function readJson<T>(response: Response): Promise<T> {
@@ -58,11 +78,36 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
+function auth(token: string): HeadersInit {
+  return { Authorization: `Bearer ${token}` };
+}
+
+function toEmergency(row: BackendCase): Emergency {
+  return {
+    id: row.id,
+    status: row.status,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    patient: row.patient,
+    symptoms: row.symptoms ?? [],
+    vitals: row.vitals,
+    notes: row.notes ?? [],
+    ambulanceId: row.ambulanceId,
+    critical: row.critical,
+    priority: row.priority,
+    eta: row.eta,
+    zoneCode: row.zoneCode,
+    bedNumber: row.bedNumber,
+    assignedDoctor: row.assignedDoctor,
+    assignedDoctorId: row.assignedDoctorId,
+  };
+}
+
 export const httpApi = {
   async verifyRfid(body: RfidVerifyRequest): Promise<RfidVerifyResponse> {
     return request<RfidVerifyResponse>("/api/rfid/verify", {
       method: "POST",
-      body: JSON.stringify({ uid: body.uid }),
+      body: JSON.stringify({ uid: body.uid, client: body.client ?? "DESKTOP" }),
     });
   },
 
@@ -79,5 +124,61 @@ export const httpApi = {
 
   async bindTargets(): Promise<BindTarget[]> {
     return request<BindTarget[]>("/api/rfid/bind-targets");
+  },
+
+  async listRooms(token: string): Promise<ErRoomView[]> {
+    return request<ErRoomView[]>("/api/er/rooms", { headers: auth(token) });
+  },
+
+  async listEmergencies(token: string): Promise<Emergency[]> {
+    const rows = await request<BackendCase[]>("/api/er/emergencies", { headers: auth(token) });
+    return rows.map(toEmergency);
+  },
+
+  async sessionMe(token: string): Promise<RfidVerifyResponse> {
+    return request<RfidVerifyResponse>("/api/er/me", { headers: auth(token) });
+  },
+
+  async updateStatus(token: string, id: string, status: Emergency["status"]): Promise<Emergency> {
+    const row = await request<BackendCase>(`/api/er/emergencies/${id}/status`, {
+      method: "PATCH",
+      headers: auth(token),
+      body: JSON.stringify({ status }),
+    });
+    return toEmergency(row);
+  },
+
+  async addNote(token: string, id: string, text: string): Promise<Emergency> {
+    const row = await request<BackendCase>(`/api/er/emergencies/${id}/notes`, {
+      method: "POST",
+      headers: auth(token),
+      body: JSON.stringify({ text }),
+    });
+    return toEmergency(row);
+  },
+
+  async movePatient(token: string, emergencyId: string, toBedId: string): Promise<Emergency> {
+    const row = await request<BackendCase>("/api/er/moves", {
+      method: "POST",
+      headers: auth(token),
+      body: JSON.stringify({ emergencyId, toBedId }),
+    });
+    return toEmergency(row);
+  },
+
+  async setBedStatus(token: string, bedId: string, status: string): Promise<void> {
+    await request(`/api/er/beds/${bedId}`, {
+      method: "PATCH",
+      headers: auth(token),
+      body: JSON.stringify({ status }),
+    });
+  },
+
+  async setRoomStatus(token: string, code: string, status: string): Promise<void> {
+    await request(`/api/er/rooms/${code}`, {
+      method: "PATCH",
+      headers: auth(token),
+      body: JSON.stringify({ status }),
+    });
   },
 };

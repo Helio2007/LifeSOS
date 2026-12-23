@@ -19,6 +19,14 @@ export default defineConfig({
         __dirname,
         "../../packages/contracts/src/index.ts",
       ),
+      "@lifesos/tokens": path.resolve(
+        __dirname,
+        "../../packages/design-tokens/tokens.css",
+      ),
+      "@lifesos/er-floor": path.resolve(
+        __dirname,
+        "../../packages/er-floor/src/index.ts",
+      ),
     },
   },
   build: {

@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -19,8 +20,14 @@ public class RfidController {
 	}
 
 	@PostMapping("/verify")
-	public RfidVerifyResponse verify(@RequestBody RfidVerifyRequest body) {
-		return rfid.verify(body == null ? null : body.uid());
+	public RfidVerifyResponse verify(
+			@RequestBody RfidVerifyRequest body,
+			@RequestHeader(value = "X-LifeSOS-Client", required = false) String clientHeader) {
+		String uid = body == null ? null : body.uid();
+		String client = body != null && body.client() != null && !body.client().isBlank()
+				? body.client()
+				: clientHeader;
+		return rfid.verify(uid, client);
 	}
 
 	@PostMapping("/bind")

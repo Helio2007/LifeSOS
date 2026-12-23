@@ -25,7 +25,8 @@ public class DbStatusController {
 			"vital_signs",
 			"clinical_notes",
 			"treatments",
-			"audit_logs");
+			"audit_logs",
+			"zone_staff");
 
 	private final JdbcTemplate jdbc;
 

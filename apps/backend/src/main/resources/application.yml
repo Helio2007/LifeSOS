@@ -29,3 +29,9 @@ info:
     name: LifeSOS backend
     schema-source: Notion Databaza (UUID model)
     official-files: db/lifesos_01_schema.sql, db/lifesos_02_seed_base.sql, db/lifesos_03_seed_demo_case.sql
+
+# HMAC for demo JWTs. Override with LIFESOS_JWT_SECRET. Not a login password.
+lifesos:
+  jwt:
+    secret: ${LIFESOS_JWT_SECRET:lifesos-demo-hmac-not-for-production-use-32}
+    ttl-seconds: 28800

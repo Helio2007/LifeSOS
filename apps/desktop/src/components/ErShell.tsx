@@ -1,18 +1,33 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  DoctorPanel,
+  IncomingLane,
+  LiveErFloor,
+  enrichDoctor,
+  floorRoleOf,
+  myPatientsOf,
+  toFloorCases,
+  toFloorRooms,
+} from "@lifesos/er-floor";
 import { USE_MOCK } from "../api/client";
 import { useEr } from "../state/ErSession";
-import { CaseDetail } from "./CaseDetail";
-import { RfidPanel } from "./RfidPanel";
+import { staffHeadline } from "../staff/identity";
 
 export function ErShell() {
   const {
     staff,
     emergencies,
-    selectedId,
-    selected,
+    rooms,
     lockDesk,
-    selectCase,
-    simulateIncoming,
+    updateStatus,
+    addNote,
+    movePatient,
+    setBedStatus,
+    loggedInAt,
+    selectedBedId,
+    selectBed,
+    roomFilter,
+    setRoomFilter,
   } = useEr();
   const [clock, setClock] = useState(() => new Date());
 
@@ -21,8 +36,32 @@ export function ErShell() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const floorRooms = useMemo(() => toFloorRooms(rooms), [rooms]);
+  const floorCases = useMemo(() => toFloorCases(emergencies), [emergencies]);
+  const incoming = useMemo(
+    () => floorCases.filter((item) => !item.bedNumber),
+    [floorCases],
+  );
+  const doctor = staff && staff.role !== "ADMIN" ? enrichDoctor(staff) : null;
+  const myPatients = useMemo(
+    () => (doctor ? myPatientsOf(floorCases, doctor) : []),
+    [doctor, floorCases],
+  );
+  const mineBedIds = useMemo(
+    () => myPatients.map((item) => item.bedNumber).filter((value): value is string => Boolean(value)),
+    [myPatients],
+  );
+  const selectedCaseId =
+    floorCases.find(
+      (item) =>
+        item.bedNumber &&
+        floorRooms.some((room) =>
+          room.beds.some((bed) => bed.id === selectedBedId && bed.bedNumber === item.bedNumber),
+        ),
+    )?.id ?? null;
+
   return (
-    <div className="shell">
+    <div className={doctor ? "shell shell--floor shell--doctor" : "shell shell--floor"}>
       <header className="topbar">
         <div>
           <p className="eyebrow">LifeSOS</p>
@@ -30,57 +69,69 @@ export function ErShell() {
         </div>
         <div className="topbar__meta">
           <span className="clock">{clock.toLocaleTimeString()}</span>
-          <span className="pill">{USE_MOCK ? "Mock API" : "Spring Boot"}</span>
-          <span className="pill">{staff?.name}</span>
-          <button type="button" className="btn" onClick={() => void simulateIncoming()}>
-            Simulate ambulance report
-          </button>
+          <span className="pill">{USE_MOCK ? "Mock API" : "Live"}</span>
+          {staff ? (
+            <span className="who">
+              <span className="avatar">{staff.initials ?? staff.name.slice(0, 2)}</span>
+              <span>
+                <strong>{staffHeadline(staff)}</strong>
+              </span>
+            </span>
+          ) : null}
           <button type="button" className="btn btn--ghost" onClick={lockDesk}>
-            Lock desk
+            Log out
           </button>
         </div>
       </header>
 
-      <div className="workspace">
-        <nav className="queue" aria-label="Emergency queue">
-          <p className="eyebrow">Live cases</p>
-          {emergencies.length === 0 ? (
-            <p className="hint waiting">Waiting for ambulance report…</p>
-          ) : (
-            <ul>
-              {emergencies.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className={item.id === selectedId ? "queue__item queue__item--active" : "queue__item"}
-                    onClick={() => selectCase(item.id)}
-                  >
-                    <strong>{item.patient.fullName}</strong>
-                    <span>
-                      {item.status.replaceAll("_", " ")}
-                      {item.critical ? " · CRIT" : ""}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </nav>
+      {doctor ? (
+        <div className="ls-doc-rail">
+          <DoctorPanel
+            doctor={doctor}
+            loggedInAt={loggedInAt ?? new Date().toISOString()}
+            patients={myPatients}
+            selectedCaseId={selectedCaseId}
+            onSelectPatient={(item) => {
+              const bed = rooms
+                .flatMap((room) => room.beds)
+                .find((row) => row.bedNumber === item.bedNumber);
+              if (bed) selectBed(bed.id);
+              if (roomFilter !== "ALL" && item.zoneCode && roomFilter !== item.zoneCode) {
+                setRoomFilter(item.zoneCode);
+              }
+            }}
+          />
+          <IncomingLane cases={incoming} selectedId={null} onSelect={() => undefined} />
+        </div>
+      ) : null}
 
-        <main>
-          {selected ? (
-            <CaseDetail emergency={selected} />
-          ) : (
-            <div className="empty">
-              <span className="empty__radar" />
-              <h2>Desk unlocked</h2>
-              <p>Waiting for the next ambulance report.</p>
-            </div>
-          )}
-        </main>
-      </div>
-
-      <RfidPanel />
+      {staff ? (
+        <LiveErFloor
+          rooms={floorRooms}
+          incoming={incoming}
+          cases={floorCases}
+          role={floorRoleOf(staff)}
+          zoneCode={staff.zoneCode}
+          selectedBedId={selectedBedId}
+          onSelectBedId={selectBed}
+          roomFilter={roomFilter}
+          onRoomFilter={setRoomFilter}
+          mineBedIds={mineBedIds}
+          showIncoming={!doctor}
+          onStatus={(emergencyId, status) => {
+            void updateStatus(status, emergencyId);
+          }}
+          onMove={(emergencyId, bed) => {
+            void movePatient(emergencyId, bed.id);
+          }}
+          onBedStatus={(bed, status) => {
+            void setBedStatus(bed.id, status);
+          }}
+          onNote={(emergencyId, text) => {
+            void addNote(text, emergencyId);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

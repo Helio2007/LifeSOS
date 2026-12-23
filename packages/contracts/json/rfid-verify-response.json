@@ -15,7 +15,19 @@
     },
     "token": {
       "type": "string",
-      "description": "Short-lived staff token issued after card verification."
+      "description": "JWT with role claim. Issued after card verification."
+    },
+    "initials": { "type": "string" },
+    "zoneCode": { "type": ["string", "null"] },
+    "zoneName": { "type": ["string", "null"] },
+    "displayRole": { "type": "string" },
+    "specialty": { "type": ["string", "null"] },
+    "shiftStart": { "type": ["string", "null"] },
+    "shiftEnd": { "type": ["string", "null"] },
+    "photoUrl": { "type": ["string", "null"] },
+    "myRooms": {
+      "type": "array",
+      "items": { "type": "string" }
     }
   }
 }

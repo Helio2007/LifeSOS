@@ -52,6 +52,7 @@ class OfficialSchemaFlywayTest {
 				"beds",
 				"clinical_notes",
 				"emergencies",
+				"emergency_status_history",
 				"flyway_schema_history",
 				"hospital_zones",
 				"patients",
@@ -59,20 +60,33 @@ class OfficialSchemaFlywayTest {
 				"treatments",
 				"users",
 				"vital_signs",
-				"work_schedules");
+				"work_schedules",
+				"zone_shifts",
+				"zone_staff");
 
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Long.class)).isEqualTo(7L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Long.class)).isEqualTo(8L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM ambulances", Long.class)).isEqualTo(3L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM hospital_zones", Long.class)).isEqualTo(2L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM beds", Long.class)).isEqualTo(6L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM work_schedules", Long.class)).isEqualTo(4L);
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM rfid_cards", Long.class)).isEqualTo(5L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM rfid_cards", Long.class)).isEqualTo(8L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM patients", Long.class)).isEqualTo(3L);
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM emergencies", Long.class)).isEqualTo(1L);
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM vital_signs", Long.class)).isEqualTo(3L);
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM clinical_notes", Long.class)).isEqualTo(2L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM emergencies", Long.class)).isEqualTo(3L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM vital_signs", Long.class)).isEqualTo(5L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM clinical_notes", Long.class)).isEqualTo(4L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM treatments", Long.class)).isEqualTo(4L);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs", Long.class)).isEqualTo(11L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM zone_staff", Long.class)).isEqualTo(6L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM zone_shifts", Long.class)).isEqualTo(3L);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM emergency_status_history", Long.class)).isEqualTo(0L);
+		assertThat(jdbc.queryForObject(
+				"SELECT status FROM hospital_zones WHERE code = 'ER-A'", String.class)).isEqualTo("OPEN");
+		assertThat(jdbc.queryForObject(
+				"SELECT uid FROM rfid_cards WHERE user_id = '10000000-0000-0000-0000-000000000002' AND status = 'ACTIVE'",
+				String.class)).isEqualTo("0031363844");
+		assertThat(jdbc.queryForObject(
+				"SELECT head_doctor_id FROM hospital_zones WHERE code = 'ER-B'",
+				String.class)).isEqualTo("10000000-0000-0000-0000-000000000008");
 		assertThat(jdbc.queryForObject(
 				"SELECT status FROM emergencies WHERE id = '60000000-0000-0000-0000-000000000001'",
 				String.class)).isEqualTo("IN_TREATMENT");

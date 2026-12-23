@@ -1,0 +1,162 @@
+import { useState, type FormEvent } from "react";
+import type { BedStatus, CaseStatus, FloorBed, FloorCase, FloorRole } from "./types";
+import { initialsOf } from "./types";
+
+const STATUSES: CaseStatus[] = ["CREATED", "EN_ROUTE", "ARRIVED", "IN_TREATMENT", "COMPLETED"];
+const BED_STATUSES: BedStatus[] = ["AVAILABLE", "NEEDS_CLEANING", "OUT_OF_SERVICE"];
+
+function nextStatus(current: string | null | undefined): CaseStatus | null {
+  const index = STATUSES.indexOf(current as CaseStatus);
+  if (index < 0 || index >= STATUSES.length - 1) return null;
+  return STATUSES[index + 1];
+}
+
+export function PatientPanel({
+  bed,
+  floorCase,
+  incoming,
+  role,
+  assignArmed,
+  canTreat,
+  moveArmed,
+  onConfirmAssign,
+  onClean,
+  onStatus,
+  onBedStatus,
+  onNote,
+  onClose,
+}: {
+  bed: FloorBed | null;
+  floorCase: FloorCase | null;
+  incoming: FloorCase | null;
+  role: FloorRole;
+  assignArmed: boolean;
+  canTreat: boolean;
+  moveArmed?: boolean;
+  onConfirmAssign: () => void;
+  onClean: () => void;
+  onStatus: (status: CaseStatus) => void;
+  onBedStatus?: (status: BedStatus) => void;
+  onNote?: (text: string) => void;
+  onClose: () => void;
+}) {
+  const [note, setNote] = useState("");
+  const head = role === "HEAD_DOCTOR";
+  const doctor = role === "DOCTOR" || head;
+  const patient = floorCase?.patient.fullName ?? bed?.patientName;
+  const upcoming = nextStatus(floorCase?.status);
+
+  const submitNote = (event: FormEvent) => {
+    event.preventDefault();
+    const text = note.trim();
+    if (!text || !floorCase || !onNote) return;
+    onNote(text);
+    setNote("");
+  };
+
+  return (
+    <aside className="ls-panel" aria-label="Patient summary">
+      <h3>Bed detail</h3>
+      {!bed ? (
+        <p className="ls-empty">
+          {head
+            ? "Select a patient, then click a free bed to move them."
+            : "Select a bed in your room."}
+        </p>
+      ) : (
+        <>
+          <p className="ls-legend" style={{ marginBottom: 0 }}>
+            {bed.roomCode} · {bed.bedNumber}
+          </p>
+          <h2 style={{ margin: "0.2rem 0 0.4rem", fontSize: "1.35rem" }}>
+            {patient ?? "Empty bed"}
+          </h2>
+          <p className="ls-empty">
+            {String(bed.status).replaceAll("_", " ")}
+            {bed.priority ? ` · ${bed.priority}` : ""}
+            {floorCase?.assignedDoctor ? ` · Dr. ${floorCase.assignedDoctor}` : ""}
+          </p>
+          {patient ? (
+            <p>
+              {initialsOf(patient)}
+              {floorCase?.patient.age != null ? ` · ${floorCase.patient.age}y` : ""}
+              {floorCase?.patient.sex ? ` · ${floorCase.patient.sex}` : ""}
+            </p>
+          ) : null}
+
+          {floorCase?.vitals ? (
+            <div className="ls-vitals">
+              <div>
+                <span>HR</span>
+                <b>{floorCase.vitals.heartRateBpm}</b>
+              </div>
+              <div>
+                <span>BP</span>
+                <b>
+                  {floorCase.vitals.systolicMmhg}/{floorCase.vitals.diastolicMmhg}
+                </b>
+              </div>
+              <div>
+                <span>SpO2</span>
+                <b>{floorCase.vitals.spo2Percent}%</b>
+              </div>
+            </div>
+          ) : null}
+
+          {floorCase ? (
+            <p className="ls-empty">{String(floorCase.status).replaceAll("_", " ")}</p>
+          ) : null}
+
+          {moveArmed ? (
+            <p className="ls-empty">Click a free bed to move this patient.</p>
+          ) : null}
+
+          {canTreat && floorCase && onNote ? (
+            <form className="ls-note" onSubmit={submitNote}>
+              <textarea
+                rows={2}
+                value={note}
+                placeholder="Add a treatment note"
+                onChange={(event) => setNote(event.target.value)}
+              />
+              <button type="submit" disabled={!note.trim()}>
+                Save note
+              </button>
+            </form>
+          ) : null}
+
+          <div className="ls-actions">
+            {head && assignArmed && bed.status === "AVAILABLE" && incoming ? (
+              <button type="button" onClick={onConfirmAssign}>
+                Confirm assign {incoming.patient.fullName.split(" ")[0]} → {bed.bedNumber}
+              </button>
+            ) : null}
+            {head && bed.status === "NEEDS_CLEANING" ? (
+              <button type="button" onClick={onClean}>
+                Mark cleaned
+              </button>
+            ) : null}
+            {head && canTreat && floorCase && upcoming ? (
+              <button type="button" onClick={() => onStatus(upcoming)}>
+                Set {upcoming.replaceAll("_", " ")}
+              </button>
+            ) : null}
+            {head && bed.status !== "OCCUPIED" && onBedStatus
+              ? BED_STATUSES.filter((status) => status !== bed.status).map((status) => (
+                  <button key={status} type="button" onClick={() => onBedStatus(status)}>
+                    {status.replaceAll("_", " ")}
+                  </button>
+                ))
+              : null}
+            <button type="button" onClick={onClose}>
+              Close
+            </button>
+          </div>
+          {doctor && !head && floorCase ? (
+            <p className="ls-empty">Status and bed moves are head doctor only.</p>
+          ) : null}
+        </>
+      )}
+    </aside>
+  );
+}

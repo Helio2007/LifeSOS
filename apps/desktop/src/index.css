@@ -1,17 +1,17 @@
 :root {
   color-scheme: dark;
-  --bg: #071018;
-  --bg-raise: #0d1824;
-  --bg-panel: #12202e;
-  --line: #24384c;
-  --text: #e7f0f7;
-  --muted: #8aa0b5;
-  --accent: #ff4d4d;
-  --accent-deep: #9b1428;
-  --amber: #f0b429;
-  --ok: #3ee0b0;
-  --focus: #7ad3ff;
-  font-family: "Segoe UI", "Trebuchet MS", "Avenir Next", sans-serif;
+  --bg: var(--ls-bg);
+  --bg-raise: var(--ls-bg-raise);
+  --bg-panel: var(--ls-bg-panel);
+  --line: var(--ls-line);
+  --text: var(--ls-text);
+  --muted: var(--ls-muted);
+  --accent: var(--ls-critical);
+  --accent-deep: var(--ls-critical-deep);
+  --amber: var(--ls-warning);
+  --ok: var(--ls-stable);
+  --focus: var(--ls-focus);
+  font-family: var(--ls-font);
 }
 
 * {
@@ -124,12 +124,87 @@ h3 {
   background: var(--bg);
 }
 
+.lock--ok .lock__panel {
+  border-top-color: var(--ok);
+}
+
+.lock--err .lock__panel {
+  border-top-color: var(--accent);
+}
+
 .lock__panel {
-  width: min(32rem, 100%);
+  width: min(36rem, 100%);
   background: var(--bg-raise);
   border: 1px solid var(--line);
-  border-top: 4px solid var(--accent);
-  padding: 1.8rem;
+  border-top: 6px solid var(--accent);
+  padding: 2rem;
+  box-shadow: var(--ls-shadow);
+  border-radius: var(--ls-radius);
+}
+
+.lock__panel h1 {
+  font-size: var(--ls-type-hero);
+  line-height: 1.1;
+}
+
+.lock__kicker {
+  margin: 0 0 0.4rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: var(--ls-type-xs);
+  font-weight: 700;
+}
+
+.lock__kicker--ok {
+  color: var(--ok);
+}
+
+.lock__kicker--err {
+  color: var(--accent);
+}
+
+.lock__error {
+  font-size: var(--ls-type-lg);
+}
+
+.scan {
+  position: relative;
+  width: 7.5rem;
+  height: 7.5rem;
+  margin: 1.2rem 0 1.4rem;
+}
+
+.scan__ring {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--line);
+  border-radius: 50%;
+}
+
+.scan__ring--live {
+  border-color: var(--ok);
+  animation: scan-pulse var(--ls-motion-slow) ease-out infinite;
+}
+
+.scan__card {
+  position: absolute;
+  inset: 1.15rem;
+  display: grid;
+  place-items: center;
+  background: #0a1824;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  letter-spacing: 0.2em;
+  font-size: 0.8rem;
+}
+
+.lock__demo {
+  margin-top: 1.2rem;
+  color: var(--muted);
+}
+
+.lock__demo summary {
+  cursor: pointer;
 }
 
 .lock__clock {
@@ -187,6 +262,33 @@ button:focus-visible {
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
+.shell--floor {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.shell--floor .ls-floor {
+  min-height: 0;
+}
+
+.shell--doctor {
+  grid-template-columns: 18.5rem minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.shell--doctor .topbar {
+  grid-column: 1 / -1;
+}
+
+.shell--doctor .ls-doc-rail {
+  grid-row: 2;
+  min-height: 0;
+}
+
+.shell--doctor .ls-floor {
+  grid-row: 2;
+  min-height: 0;
+}
+
 .topbar {
   display: flex;
   justify-content: space-between;
@@ -215,6 +317,39 @@ button:focus-visible {
   border-radius: 99px;
   font-size: 0.75rem;
   color: var(--muted);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.25rem 0.7rem 0.25rem 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-panel);
+  max-width: 28rem;
+}
+
+.who strong {
+  font-size: 0.92rem;
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: #1a3348;
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.avatar--sm {
+  width: 1.4rem;
+  height: 1.4rem;
+  font-size: 0.62rem;
 }
 
 .workspace {
@@ -489,6 +624,12 @@ main {
   background: #120508;
 }
 
+.flash--session {
+  left: 18.5rem;
+  z-index: 25;
+  background: rgba(18, 5, 8, 0.78);
+}
+
 .flash__pulse {
   position: absolute;
   inset: 0;
@@ -569,6 +710,146 @@ main {
     transform: scale(1.15);
     opacity: 0.2;
   }
+}
+
+@keyframes scan-pulse {
+  0% {
+    transform: scale(0.92);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.12);
+    opacity: 0.35;
+  }
+}
+
+.rooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.2rem;
+}
+
+.room-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--ls-radius);
+  padding: 1rem;
+  box-shadow: var(--ls-shadow);
+}
+
+.room-card__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: flex-start;
+  margin-bottom: 0.85rem;
+}
+
+.room-card__head-doc {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.room-card__head-doc em {
+  color: var(--muted);
+  font-style: normal;
+  font-size: 0.75rem;
+}
+
+.room-card__staff {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-bottom: 0.8rem;
+}
+
+.room-card__staff ul {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.room-card__staff li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+}
+
+.beds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.bed {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.45rem 0.5rem;
+  border-radius: var(--ls-radius-sm);
+  border: 1px solid var(--line);
+  background: #07131d;
+}
+
+.bed strong {
+  font-size: 0.95rem;
+}
+
+.bed span,
+.bed em {
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-style: normal;
+  text-transform: uppercase;
+}
+
+.bed--ok {
+  border-left: 4px solid var(--ok);
+}
+
+.bed--warn {
+  border-left: 4px solid var(--amber);
+}
+
+.bed--busy {
+  border-left: 4px solid var(--amber);
+}
+
+.bed--critical {
+  border-left: 4px solid var(--accent);
+}
+
+.room-patients {
+  list-style: none;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.room-patients button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--ls-radius-sm);
+  padding: 0.45rem 0.55rem;
+  display: grid;
+  cursor: pointer;
+}
+
+.room-patients span {
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 
 @media (max-width: 980px) {

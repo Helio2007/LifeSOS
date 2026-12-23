@@ -44,6 +44,12 @@ export interface Emergency {
   notes: TreatmentNote[];
   ambulanceId?: string;
   critical?: boolean;
+  priority?: "CRITICAL" | "HIGH" | "MODERATE" | "LOW";
+  eta?: string | null;
+  zoneCode?: string | null;
+  bedNumber?: string | null;
+  assignedDoctor?: string | null;
+  assignedDoctorId?: string | null;
 }
 
 export function isEmergencyStatus(value: string): value is EmergencyStatus {

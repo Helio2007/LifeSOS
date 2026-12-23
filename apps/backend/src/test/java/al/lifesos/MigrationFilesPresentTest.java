@@ -12,6 +12,8 @@ class MigrationFilesPresentTest {
 		assertThat(new ClassPathResource("db/migration/V1__lifesos_01_schema.sql").exists()).isTrue();
 		assertThat(new ClassPathResource("db/migration/V2__lifesos_02_seed_base.sql").exists()).isTrue();
 		assertThat(new ClassPathResource("db/migration/V3__lifesos_03_seed_demo_case.sql").exists()).isTrue();
+		assertThat(new ClassPathResource("db/migration/V4__er_rooms_staff_physical_rfid.sql").exists()).isTrue();
+		assertThat(new ClassPathResource("db/migration/V5__zone_shifts_room_access.sql").exists()).isTrue();
 	}
 
 }

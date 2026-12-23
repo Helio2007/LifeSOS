@@ -14,12 +14,15 @@ export {
   type WsEventName,
   type EmergencyCreatedEvent,
   type EmergencyUpdatedEvent,
+  type BedUpdatedEvent,
   type LifeSosWsEvent,
 } from "./websocket";
 
 export {
   STAFF_ROLES,
+  API_CLIENTS,
   type StaffRole,
+  type ApiClient,
   type RfidVerifyRequest,
   type RfidVerifyResponse,
 } from "./rfid";

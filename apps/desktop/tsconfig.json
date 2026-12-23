@@ -16,7 +16,8 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@lifesos/contracts": ["../../packages/contracts/src/index.ts"]
+      "@lifesos/contracts": ["../../packages/contracts/src/index.ts"],
+      "@lifesos/er-floor": ["../../packages/er-floor/src/index.ts"]
     }
   },
   "include": ["src"]

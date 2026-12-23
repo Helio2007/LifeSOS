@@ -30,14 +30,14 @@ USB RFID --UID keystrokes--> desktop --POST /api/rfid/verify--> Spring Boot
 
 MVP event names, emergency statuses, and the RFID verify body live in `packages/contracts` and are described in [`docs/api-mvp.md`](docs/api-mvp.md).
 
-This first cut ships an **in-process mock** REST/WebSocket inside the desktop app so the ER terminal, Flash Alert, and RFID wedge can be demoed before Spring Boot exists. Swap the mock client for the real API when the backend implements the same contracts.
+RFID verify, JWT role checks, ER rooms, and the Command Center talk to Spring Boot. The desktop still has an in-process mock for the **Simulate ambulance** button if you need a fake inbound case.
 
 ## Repository layout
 
 ```
 apps/desktop   Electron + React ER terminal (implemented)
 apps/backend   Spring Boot + official PostgreSQL schema (Flyway)
-apps/web       React Command Center — placeholder
+apps/web       React Command Center (admin RFID)
 apps/mobile    React Native paramedic app — placeholder
 packages/contracts   Shared MVP types
 docs/          API notes
@@ -53,7 +53,7 @@ docker compose up -d
 ./mvnw spring-boot:run
 ```
 
-That applies the Notion Databaza schema and seed data. Details, demo logins, and how files map to Notion: [`apps/backend/README.md`](apps/backend/README.md). REST/WebSocket/JWT are not implemented yet.
+That applies the Notion Databaza schema (V1–V3) plus additive V4 (rooms staff + physical RFID). Details: [`apps/backend/README.md`](apps/backend/README.md).
 
 ## Run the ER terminal locally
 
@@ -70,6 +70,8 @@ That starts the Vite/React UI at [http://127.0.0.1:5173](http://127.0.0.1:5173) 
 npm run desktop:electron
 ```
 
-Sign-in is RFID-only. With Spring Boot up, tap a USB reader card (keyboard wedge) or use seeded UIDs `04A1B2C3D4` (Elira / HEAD_DOCTOR) and `04E5F6A7B8` (Genti / DOCTOR). An unknown physical card can be bound to demo staff from the lock screen.
+Sign-in is RFID-only. With Spring Boot up, tap a USB reader card (keyboard wedge). Doctor card `0031363844` (Elira, ER-A) unlocks the desk. Admin card `0029528836` is **rejected** on this terminal. Unknown cards show an error and log no one in.
 
-While the desk is locked, patient/case details are not shown. A mock ambulance report is pushed on `emergency.created` shortly after load (or click **Simulate ambulance report**): the Flash Alert names that a case arrived, but PHI appears only after RFID unlock. **Lock desk** hides the case screen again.
+Command Center (admin): `npm run web` → http://127.0.0.1:5174 with the admin card.
+
+While the desk is locked, patient/case details are not shown. After login, ER-A / ER-B show the head doctor, doctors, paramedics, beds, and patients. **Log out** locks the desk again.

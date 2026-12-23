@@ -21,4 +21,12 @@ public class ApiExceptionHandler {
 		return ResponseEntity.status(ex.getStatus()).body(body);
 	}
 
+	@ExceptionHandler(ApiException.class)
+	public ResponseEntity<Map<String, Object>> api(ApiException ex) {
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("error", ex.getCode());
+		body.put("message", ex.getMessage());
+		return ResponseEntity.status(ex.getStatus()).body(body);
+	}
+
 }

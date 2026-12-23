@@ -2,7 +2,7 @@
 
 Spring Boot 4.2 (Java 21) that connects to PostgreSQL and applies the official **Databaza** schema with Flyway.
 
-REST, WebSocket, JWT/RBAC, and AI are **not** in this cut. Clients still talk only to this service once those exist — never to PostgreSQL.
+Clients talk only to this service — never to PostgreSQL. RFID verify issues a JWT with a `role` claim. Doctor endpoints live under `/api/er/**`; admin under `/api/admin/**`. AI is not in this cut.
 
 Source of truth: Notion page [Databaza](https://app.notion.com/p/41bd10d846da8014b654f83682d5481e).
 
@@ -23,13 +23,16 @@ Flyway runs on startup:
 | `V1__lifesos_01_schema.sql` | `lifesos_01_schema.sql` | DDL (12 tables, constraints, triggers) |
 | `V2__lifesos_02_seed_base.sql` | `lifesos_02_seed_base.sql` | Fictional staff, fleet, beds, RFID, patients |
 | `V3__lifesos_03_seed_demo_case.sql` | `lifesos_03_seed_demo_case.sql` | Optional CRITICAL chest-pain case (`IN_TREATMENT`) |
+| `V4__er_rooms_staff_physical_rfid.sql` | (additive, tell Johan) | `zone_staff`, ER-B head doctor, physical RFID UIDs, extra demo cases |
 
 Then:
 
 - App: http://127.0.0.1:8080
 - DB ping + row counts: http://127.0.0.1:8080/api/db/status
 - Actuator: http://127.0.0.1:8080/actuator/health
-- RFID verify: `POST /api/rfid/verify` `{ "uid": "04A1B2C3D4" }`
+- RFID verify: `POST /api/rfid/verify` `{ "uid": "0031363844", "client": "DESKTOP" }`
+- ER rooms (doctor JWT): `GET /api/er/rooms`
+- Command Center (admin JWT): `GET /api/admin/overview`
 
 USB readers are keyboard wedges: the ER terminal buffers UID+Enter and posts that path. Unknown physical cards can be bound with `POST /api/rfid/bind` `{ "uid": "…", "username": "dr.elira.hoxha" }` (school prototype only).
 
@@ -74,18 +77,23 @@ Emergency status: `CREATED → EN_ROUTE → ARRIVED → IN_TREATMENT → COMPLET
 
 `db/notion-alternate-bigserial/` keeps `V1__init.sql`, `V2__seed_demo.sql`, and `verify.sql` from Databaza. That model uses BIGSERIAL ids, `departments`/`rooms`/`shifts`, and different enums. Flyway **does not** run it.
 
-## Demo RFID (seed 02)
+## Demo RFID (after V4)
 
-| UID | Person | Role |
-| --- | --- | --- |
-| `04A1B2C3D4` | Dr. Elira Hoxha | HEAD_DOCTOR |
-| `04E5F6A7B8` | Dr. Genti Marku | DOCTOR |
-| `04C9D0E1F2` | Dr. Sonila Leka | DOCTOR |
-| `04112233AA` | Arben Kola | ADMIN |
-| `04DEADBEEF` | (revoked) | — |
-| `04FFFFFFFF` | unknown UID (access denied test) | — |
+Physical USB-reader UIDs Helio scanned, plus leftover seed cards. Send any new card UID to bind it to one person.
 
-The desktop mock on PR #1 still uses `04A1B2C3` / `04D4E5F6`. Those are **not** in this seed.
+| UID | Person | Role | App |
+| --- | --- | --- | --- |
+| `0031363844` | Dr. Elira Hoxha | HEAD_DOCTOR | ER desktop (ER-A) |
+| `04E5F6A7B8` | Dr. Genti Marku | DOCTOR | ER desktop (ER-A) — seed UID until a physical card is given |
+| `0030905092` | Dr. Sonila Leka | DOCTOR | ER desktop (ER-B) |
+| `04A0B1C2D3` | Dr. Ilir Basha | HEAD_DOCTOR | ER desktop (ER-B) |
+| `0029528836` | Arben Kola | ADMIN | Command Center **only** (403 on desktop) |
+| `04BBB00002` | Ardit Dervishi | PARAMEDIC | Mobile, on shift |
+| `04AAA00001` | Genti (inactive) | — | rejected |
+| `04DEADBEEF` | Sonila (revoked) | — | rejected |
+| `04FFFFFFFF` | unknown | — | rejected |
+
+Password for every demo user (not RFID): `Demo@2026` (BCrypt in the database).
 
 ## Layout
 
