@@ -149,6 +149,8 @@
 
 .ls-lane {
   width: 260px;
+  min-width: 260px;
+  flex-shrink: 0;
 }
 
 .ls-body--wide .ls-lane {
@@ -161,6 +163,7 @@
   right: 0;
   bottom: 0;
   width: 320px;
+  min-width: 320px;
   z-index: 8;
   border-right: 0;
   border-left: 1px solid var(--ls-line);
@@ -1029,26 +1032,20 @@
   outline: 2px solid var(--ls-info);
 }
 
-@media (max-width: 1100px) {
-  .ls-body {
-    grid-template-columns: 220px minmax(0, 1fr);
-  }
-
-  .ls-lane {
-    width: 220px;
-  }
-
-  .ls-panel {
-    width: 260px;
-  }
-}
-
 .ls-reconnect {
   padding: 0.2rem 0.55rem;
   border-radius: 999px;
   background: #3a2a08;
   color: var(--ls-urgent);
   font-size: 0.75rem;
+  border: 1px solid var(--ls-urgent);
+  animation: ls-reconnect-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes ls-reconnect-pulse {
+  50% {
+    filter: brightness(1.25);
+  }
 }
 
 .ls-connected,
@@ -1177,8 +1174,11 @@
   filter: none;
 }
 
-.ls-live-map--full {
-  height: 360px;
+.ls-live-map--full,
+.ls-view {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
 }
 
 .ls-fleet {
@@ -1265,13 +1265,48 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  min-width: 0;
+  width: 148px;
+  min-width: 148px;
+  max-width: 148px;
+  flex-shrink: 0;
   min-height: 0;
   height: 100%;
   padding: 0.7rem 0.55rem;
   border-right: 1px solid var(--ls-line);
-  background: var(--ls-bg-raise);
+  background:
+    linear-gradient(180deg, rgba(122, 211, 255, 0.06), transparent 28%),
+    var(--ls-bg-raise);
   overflow: auto;
+}
+
+.ls-nav__brand {
+  display: grid;
+  gap: 0.12rem;
+  padding: 0.35rem 0.5rem 0.85rem;
+  margin-bottom: 0.35rem;
+  border-bottom: 1px solid var(--ls-line);
+}
+
+.ls-nav__brand strong {
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ls-nav__brand span:last-child {
+  color: var(--ls-muted);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ls-nav__mark {
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 50%;
+  margin-bottom: 0.35rem;
+  background: radial-gradient(circle at 35% 30%, #ff8a8a, var(--ls-critical) 55%, #4a0810);
+  box-shadow: 0 0 0 3px rgba(255, 45, 45, 0.18), 0 0 18px rgba(255, 45, 45, 0.35);
 }
 
 .ls-nav__item {
@@ -1307,6 +1342,16 @@
   height: 100%;
   overflow: hidden;
   gap: 0;
+  background: var(--ls-bg);
+}
+
+.ls-dir h3,
+.ls-chat h3 {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ls-muted);
 }
 
 .ls-dir section,

@@ -13,7 +13,7 @@ export type {
   Priority,
 } from "./types";
 export { canAssignPatients, floorRoleOf, initialsOf, priorityTone, type IntakePayload } from "./types";
-export { FLOOR_H, FLOOR_W, isPersistedBed, mergeFloor } from "./layout";
+export { FLOOR_H, FLOOR_W, isPersistedBed, lockedFloorSpec, mergeFloor } from "./layout";
 export { LiveErFloor, toFloorCases, toFloorRooms } from "./LiveErFloor";
 export { FloorErrorBoundary } from "./FloorErrorBoundary";
 export { patientNameOf } from "./names";

@@ -154,8 +154,12 @@ export function PatientPanel({
 
           <div className="ls-actions">
             {assignOk && assignArmed && bed.status === "AVAILABLE" && incoming ? (
-              <button type="button" onClick={onConfirmAssign}>
-                Confirm assign {(incomingName || "patient").split(" ")[0]} → {bed.bedNumber}
+              <button
+                type="button"
+                onClick={onConfirmAssign}
+                aria-label={`Assign ${incomingName || "incoming patient"} to ${bed.bedNumber} (keyboard fallback)`}
+              >
+                Assign {(incomingName || "patient").split(" ")[0]} → {bed.bedNumber}
               </button>
             ) : null}
             {(head || admin) && bed.status === "NEEDS_CLEANING" ? (

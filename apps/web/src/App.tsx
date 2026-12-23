@@ -120,6 +120,7 @@ export default function App() {
   const [banners, setBanners] = useState<AnnouncementBanner[]>([]);
   const [demoCards, setDemoCards] = useState<Array<{ uid: string; name: string; role: string }>>([]);
   const [view, setView] = useState<AppView>("floor");
+  const [clock, setClock] = useState(() => new Date());
   const [pendingAlert, setPendingAlert] = useState<{
     id: string;
     patient?: { fullName?: string | null };
@@ -158,6 +159,11 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(new Date()), 1000);
+    return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -351,6 +357,7 @@ export default function App() {
               <h1>Command Center</h1>
             </div>
             <div className="who">
+              <span className="clock">{clock.toLocaleTimeString()}</span>
               {reconnecting ? (
                 <span className="ls-reconnect">Reconnecting</span>
               ) : (
@@ -394,10 +401,12 @@ export default function App() {
               role={floorRoleOf(staff)}
               token={staff.token}
               view={view}
+              onView={setView}
               selectedEmergencyId={selectedEmergencyId}
               onSelectEmergency={setSelectedEmergencyId}
               directoryStaff={directoryStaff}
               chatMessages={chatMessages}
+              reconnecting={reconnecting}
               onChat={async (body, target) => {
                 const res = await fetch(`${API}/api/er/chat`, {
                   method: "POST",
@@ -429,22 +438,26 @@ function CommandFloor({
   token,
   onRefresh,
   view,
+  onView,
   selectedEmergencyId,
   onSelectEmergency,
   directoryStaff,
   chatMessages,
   onChat,
+  reconnecting,
 }: {
   overview: Overview | null;
   role: FloorRole;
   token: string;
   onRefresh: () => void;
   view: AppView;
+  onView: (view: AppView) => void;
   selectedEmergencyId: string | null;
   onSelectEmergency: (id: string | null) => void;
   directoryStaff: DirectoryStaff[];
   chatMessages: TeamMessage[];
   onChat: (body: string, target: string) => Promise<void>;
+  reconnecting: boolean;
 }) {
   const rooms = useMemo(() => roomsFromOverview(overview), [overview]);
   const cases = useMemo(() => toFloorCases(overview?.emergencies ?? []), [overview]);
@@ -484,7 +497,10 @@ function CommandFloor({
       <DirectoryPanel
         staff={directoryStaff}
         patients={cases}
-        onSelectPatient={(item) => onSelectEmergency(item.id)}
+        onSelectPatient={(item) => {
+          onSelectEmergency(item.id);
+          onView("floor");
+        }}
       />
     );
   }
@@ -526,6 +542,7 @@ function CommandFloor({
           ambulances={ambulances}
           hospitalLat={hospitalLat}
           hospitalLng={hospitalLng}
+          reconnecting={reconnecting}
           onBedStatus={(bed) => {
             void fetch(`${API}/api/admin/beds/${bed.id}`, {
               method: "PATCH",
@@ -665,6 +682,8 @@ function BroadcastPanel({ token, onRefresh }: { token: string; onRefresh: () => 
           <option value="ALL">Everyone</option>
           <option value="ER-A">ER-A</option>
           <option value="ER-B">ER-B</option>
+          <option value="TRAUMA">Trauma</option>
+          <option value="ICU">ICU</option>
         </select>
         <input
           value={body}

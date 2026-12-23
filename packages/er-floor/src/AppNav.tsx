@@ -16,6 +16,11 @@ export function AppNav({
 }) {
   return (
     <nav className="ls-nav" aria-label="Hospital views">
+      <div className="ls-nav__brand">
+        <span className="ls-nav__mark" aria-hidden />
+        <strong>LifeSOS</strong>
+        <span>Hospital control</span>
+      </div>
       {APP_VIEWS.map((item) => (
         <button
           key={item.id}
