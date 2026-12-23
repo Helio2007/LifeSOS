@@ -1086,6 +1086,34 @@
   cursor: pointer;
 }
 
+.ls-triage {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.75rem;
+  padding: 0.55rem;
+  border: 1px solid var(--ls-line);
+  border-radius: var(--ls-radius);
+  background: var(--ls-bg-panel);
+}
+
+.ls-triage input,
+.ls-triage select,
+.ls-triage textarea,
+.ls-triage button {
+  font: inherit;
+  color: inherit;
+  background: var(--ls-bg);
+  border: 1px solid var(--ls-line);
+  border-radius: var(--ls-radius-sm);
+  padding: 0.3rem 0.45rem;
+}
+
+.ls-triage__vitals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
 .ls-mini-map {
   height: 88px;
   margin: 0.35rem 0;

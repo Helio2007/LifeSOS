@@ -23,5 +23,6 @@ public record ErCaseView(
 		String bedStatus,
 		Double latitude,
 		Double longitude,
-		boolean noBedAssigned) {
+		boolean noBedAssigned,
+		String origin) {
 }

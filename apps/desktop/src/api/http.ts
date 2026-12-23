@@ -51,6 +51,7 @@ interface BackendCase {
   latitude?: number | null;
   longitude?: number | null;
   noBedAssigned?: boolean;
+  origin?: string | null;
   patient?: Emergency["patient"] | null;
   symptoms: string[];
   vitals: Emergency["vitals"];
@@ -114,6 +115,7 @@ function toEmergency(row: BackendCase): Emergency {
     latitude: row.latitude,
     longitude: row.longitude,
     noBedAssigned: row.noBedAssigned,
+    origin: row.origin,
   };
 }
 
@@ -213,6 +215,24 @@ export const httpApi = {
     const row = await request<BackendCase>(`/api/er/emergencies/${emergencyId}/arrived`, {
       method: "POST",
       headers: auth(token),
+    });
+    return toEmergency(row);
+  },
+
+  async intake(token: string, payload: unknown): Promise<Emergency> {
+    const row = await request<BackendCase>("/api/er/intake", {
+      method: "POST",
+      headers: auth(token),
+      body: JSON.stringify(payload),
+    });
+    return toEmergency(row);
+  },
+
+  async patchIntake(token: string, id: string, payload: unknown): Promise<Emergency> {
+    const row = await request<BackendCase>(`/api/er/intake/${id}`, {
+      method: "PATCH",
+      headers: auth(token),
+      body: JSON.stringify(payload),
     });
     return toEmergency(row);
   },

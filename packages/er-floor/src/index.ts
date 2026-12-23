@@ -12,7 +12,7 @@ export type {
   LiveErFloorProps,
   Priority,
 } from "./types";
-export { canAssignPatients, floorRoleOf, initialsOf, priorityTone } from "./types";
+export { canAssignPatients, floorRoleOf, initialsOf, priorityTone, type IntakePayload } from "./types";
 export { FLOOR_H, FLOOR_W, isPersistedBed, mergeFloor } from "./layout";
 export { LiveErFloor, toFloorCases, toFloorRooms } from "./LiveErFloor";
 export { FloorErrorBoundary } from "./FloorErrorBoundary";

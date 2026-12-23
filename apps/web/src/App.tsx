@@ -415,6 +415,37 @@ function CommandFloor({
               headers: { Authorization: `Bearer ${token}` },
             }).then(onRefresh);
           }}
+          canIntake
+          onIntake={async (payload) => {
+            const res = await fetch(`${API}/api/er/intake`, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify(payload),
+            });
+            if (!res.ok) {
+              const body = (await res.json().catch(() => ({}))) as { message?: string };
+              throw new Error(body.message || `HTTP ${res.status}`);
+            }
+            onRefresh();
+          }}
+          onIntakeEdit={async (id, payload) => {
+            const res = await fetch(`${API}/api/er/intake/${id}`, {
+              method: "PATCH",
+              headers: {
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify(payload),
+            });
+            if (!res.ok) {
+              const body = (await res.json().catch(() => ({}))) as { message?: string };
+              throw new Error(body.message || `HTTP ${res.status}`);
+            }
+            onRefresh();
+          }}
         />
       </FloorErrorBoundary>
     </div>

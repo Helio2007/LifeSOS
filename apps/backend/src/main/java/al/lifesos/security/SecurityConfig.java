@@ -39,6 +39,10 @@ public class SecurityConfig {
 						.permitAll()
 						.requestMatchers("/ws/**").permitAll()
 						.requestMatchers("/api/ws/stats").authenticated()
+						.requestMatchers(HttpMethod.POST, "/api/er/intake")
+						.hasAnyRole("HEAD_DOCTOR", "DOCTOR", "ADMIN")
+						.requestMatchers(HttpMethod.PATCH, "/api/er/intake/*")
+						.hasAnyRole("HEAD_DOCTOR", "DOCTOR", "ADMIN")
 						.requestMatchers(HttpMethod.POST, "/api/er/moves", "/api/er/reserves",
 								"/api/er/emergencies/*/arrived")
 						.hasAnyRole("HEAD_DOCTOR", "ADMIN")

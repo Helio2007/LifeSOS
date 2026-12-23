@@ -1,6 +1,6 @@
 export type BedStatus = "AVAILABLE" | "RESERVED" | "OCCUPIED" | "NEEDS_CLEANING" | "OUT_OF_SERVICE";
 export type CaseStatus = "CREATED" | "EN_ROUTE" | "ARRIVED" | "IN_TREATMENT" | "COMPLETED";
-export type Priority = "CRITICAL" | "HIGH" | "MODERATE" | "LOW";
+export type Priority = "CRITICAL" | "HIGH" | "MODERATE" | "LOW" | "URGENT" | "STABLE";
 export type FloorRole = "ADMIN" | "DOCTOR" | "HEAD_DOCTOR";
 
 export interface FloorVitals {
@@ -28,10 +28,28 @@ export interface FloorCase {
   latitude?: number | null;
   longitude?: number | null;
   noBedAssigned?: boolean;
+  origin?: string | null;
   patient?: { id?: string; fullName?: string | null; age?: number; sex?: string } | null;
   symptoms?: string[];
   vitals?: FloorVitals | null;
 }
+
+export type IntakePayload = {
+  origin: "WALK_IN" | "AMBULANCE";
+  ambulanceId?: string;
+  priority: "CRITICAL" | "URGENT" | "STABLE" | string;
+  chiefComplaint?: string;
+  patient: {
+    firstName?: string;
+    lastName?: string;
+    age?: number;
+    sex?: string;
+    unidentified?: boolean;
+  };
+  symptoms?: string[];
+  vitals?: Partial<FloorVitals> | null;
+  etaMinutes?: number;
+};
 
 export interface FloorBed {
   id: string;
@@ -73,6 +91,9 @@ export interface LiveErFloorProps {
   onMove?: (emergencyId: string, toBed: FloorBed) => void | Promise<void>;
   onBedStatus?: (bed: FloorBed, status: BedStatus) => void;
   onNote?: (emergencyId: string, text: string) => void;
+  onIntake?: (payload: IntakePayload) => void | Promise<void>;
+  onIntakeEdit?: (emergencyId: string, payload: IntakePayload) => void | Promise<void>;
+  canIntake?: boolean;
   selectedBedId?: string | null;
   onSelectBedId?: (id: string | null) => void;
   selectedEmergencyId?: string | null;
@@ -115,7 +136,7 @@ export function initialsOf(name: string | null | undefined): string {
 
 export function priorityTone(priority: string | null | undefined): "critical" | "urgent" | "stable" {
   if (priority === "CRITICAL") return "critical";
-  if (priority === "HIGH" || priority === "MODERATE") return "urgent";
+  if (priority === "HIGH" || priority === "MODERATE" || priority === "URGENT") return "urgent";
   return "stable";
 }
 

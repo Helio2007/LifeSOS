@@ -44,7 +44,8 @@ export interface Emergency {
   notes: TreatmentNote[];
   ambulanceId?: string;
   critical?: boolean;
-  priority?: "CRITICAL" | "HIGH" | "MODERATE" | "LOW";
+  priority?: "CRITICAL" | "HIGH" | "MODERATE" | "LOW" | "URGENT" | "STABLE";
+  origin?: "AMBULANCE" | "WALK_IN" | string | null;
   eta?: string | null;
   zoneCode?: string | null;
   bedNumber?: string | null;
