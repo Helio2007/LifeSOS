@@ -18,11 +18,13 @@ import {
   type AnnouncementBanner,
   type AppView,
   type DirectoryStaff,
+  type FloorCase,
   type FloorRole,
   type FloorRoomInput,
   type TeamMessage,
 } from "@lifesos/er-floor";
 import { RfidCatcher } from "./RfidCatcher";
+import { DispatchDrawer } from "./DispatchDrawer";
 import { connectStomp } from "./ws";
 
 const API = (import.meta.env.VITE_API_BASE as string | undefined) || "http://127.0.0.1:8080";
@@ -47,6 +49,8 @@ interface Overview {
     bedStatus?: string | null;
     etaMinutes?: number | null;
     noBedAssigned?: boolean;
+    origin?: string | null;
+    incidentType?: string | null;
     patient?: { fullName?: string | null; age?: number; sex?: string } | null;
     vitals?: {
       heartRateBpm: number;
@@ -55,6 +59,7 @@ interface Overview {
       spo2Percent: number;
       respiratoryRate: number;
       temperatureC: number;
+      consciousness?: string | null;
     } | null;
     notes?: Array<{
       id: string;
@@ -79,13 +84,6 @@ interface Overview {
   beds: Array<{ id: string; bed_number: string; status: string; zone_code: string }>;
   hospital?: { lat: number; lng: number };
   announcements?: AnnouncementBanner[];
-}
-
-interface DemoStatus {
-  running?: boolean;
-  paused?: boolean;
-  speed?: number;
-  tick?: number;
 }
 
 function roomsFromOverview(overview: Overview | null): FloorRoomInput[] {
@@ -114,10 +112,6 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-async function readJson<T>(res: Response): Promise<T> {
-  return (await res.json()) as T;
-}
-
 export default function App() {
   const [staff, setStaff] = useState<RfidVerifyResponse | null>(null);
   const [pending, setPending] = useState<RfidVerifyResponse | null>(null);
@@ -130,14 +124,8 @@ export default function App() {
   const [demoCards, setDemoCards] = useState<Array<{ uid: string; name: string; role: string }>>([]);
   const [view, setView] = useState<AppView>("floor");
   const [clock, setClock] = useState(() => new Date());
-  const [pendingAlert, setPendingAlert] = useState<{
-    id: string;
-    patient?: { fullName?: string | null };
-    priority?: string;
-    critical?: boolean;
-    ambulanceId?: string;
-    symptoms?: string[];
-  } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [dispatchOpen, setDispatchOpen] = useState(false);
   const [directoryStaff, setDirectoryStaff] = useState<DirectoryStaff[]>([]);
   const [chatMessages, setChatMessages] = useState<TeamMessage[]>([]);
   const [selectedEmergencyId, setSelectedEmergencyId] = useState<string | null>(null);
@@ -241,14 +229,9 @@ export default function App() {
         const type = String(event.type ?? "");
         const payload = (event.payload ?? {}) as Record<string, unknown>;
         if (type === WS_EVENTS.EMERGENCY_CREATED) {
-          setPendingAlert({
-            id: String(payload.id ?? ""),
-            patient: payload.patient as { fullName?: string | null } | undefined,
-            priority: payload.priority != null ? String(payload.priority) : undefined,
-            critical: Boolean(payload.critical),
-            ambulanceId: payload.ambulanceId != null ? String(payload.ambulanceId) : undefined,
-            symptoms: Array.isArray(payload.symptoms) ? payload.symptoms.map(String) : [],
-          });
+          const patient = payload.patient as { fullName?: string | null } | undefined;
+          const incident = payload.incidentType != null ? String(payload.incidentType) : "Incoming patient";
+          setToast(`${incident} · ${patient?.fullName ?? "Inbound"} dispatched`);
         }
         if (type === WS_EVENTS.CHAT_MESSAGE) {
           const incoming: TeamMessage = {
@@ -285,6 +268,12 @@ export default function App() {
       },
     });
   }, [loadOverview, staff]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   const phase = pending ? "ok" : error ? "err" : busy ? "scan" : "idle";
 
@@ -348,26 +337,39 @@ export default function App() {
         </div>
       ) : (
         <>
-        {pendingAlert ? (
-          <div className="flash flash--session" role="alertdialog">
-            <div className="flash__card">
-              <p className="flash__kicker">{pendingAlert.critical ? "CRITICAL" : pendingAlert.priority ?? "Incoming"}</p>
-              <h2>{pendingAlert.patient?.fullName ?? "Incoming patient"}</h2>
-              <p>{(pendingAlert.symptoms ?? []).join(" · ")}</p>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setSelectedEmergencyId(pendingAlert.id);
-                  setView("floor");
-                  setPendingAlert(null);
-                }}
-              >
-                Open case
-              </button>
-            </div>
-          </div>
-        ) : null}
+        {toast ? <p className="ls-toast dispatch-toast">{toast}</p> : null}
+        <DispatchDrawer
+          open={dispatchOpen}
+          onClose={() => setDispatchOpen(false)}
+          apiBase={API}
+          token={staff.token}
+          ambulances={toAmbulanceMarkers(overview?.ambulances ?? [])}
+          incoming={(overview?.emergencies ?? [])
+            .filter((item) => item.status === "CREATED" || item.status === "EN_ROUTE")
+            .map((item) => ({
+              id: item.id,
+              status: item.status,
+              priority: item.priority,
+              eta: item.eta,
+              etaMinutes: item.etaMinutes,
+              ambulanceId: item.ambulanceId,
+              incidentType: item.incidentType,
+              patient: item.patient,
+            }))}
+          onDispatched={(name) => {
+            setToast(`Incoming patient sent · ${name}`);
+            loadOverview(staff.token);
+          }}
+          onArrived={(id) => {
+            void fetch(`${API}/api/admin/emergencies/${id}/arrive`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${staff.token}` },
+            }).then(() => {
+              setToast("Marked arrived");
+              loadOverview(staff.token);
+            });
+          }}
+        />
         <div className="dash dash--app">
           <header className="topbar">
             <div>
@@ -381,6 +383,24 @@ export default function App() {
               ) : (
                 <span className="pill pill--ok">Connected</span>
               )}
+              <button type="button" className="btn btn--cta" onClick={() => setDispatchOpen(true)}>
+                Dispatch Patient
+              </button>
+              <button
+                type="button"
+                className="btn btn--quiet"
+                onClick={() => {
+                  void fetch(`${API}/api/demo/reset`, {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${staff.token}` },
+                  }).then(() => {
+                    setToast("Demo reset");
+                    loadOverview(staff.token);
+                  });
+                }}
+              >
+                Reset Demo
+              </button>
               <span className="avatar">{staff.initials ?? "AD"}</span>
               <div>
                 <strong>
@@ -449,6 +469,7 @@ export default function App() {
                 setNotesUnread(0);
               }}
               onRefresh={() => loadOverview(staff.token)}
+              onDispatchOpen={() => setDispatchOpen(true)}
             />
           </div>
         </div>
@@ -475,6 +496,7 @@ function CommandFloor({
   onDmOpened,
   onMessageStaff,
   onOpenNotes,
+  onDispatchOpen,
 }: {
   overview: Overview | null;
   role: FloorRole;
@@ -492,6 +514,7 @@ function CommandFloor({
   onDmOpened: () => void;
   onMessageStaff: (id: string) => void;
   onOpenNotes: (id: string) => void;
+  onDispatchOpen: () => void;
 }) {
   const rooms = useMemo(() => roomsFromOverview(overview), [overview]);
   const cases = useMemo(() => toFloorCases(overview?.emergencies ?? []), [overview]);
@@ -521,7 +544,7 @@ function CommandFloor({
         <div className="command__panels">
           <FleetPanel ambulances={overview?.ambulances ?? []} token={token} onRefresh={onRefresh} />
           <BroadcastPanel token={token} onRefresh={onRefresh} />
-          <DemoPanel token={token} onRefresh={onRefresh} />
+          <IncomingDispatchPanel incoming={incoming} onDispatch={onDispatchOpen} />
         </div>
       </div>
     );
@@ -616,7 +639,7 @@ function CommandFloor({
             onRefresh();
           }}
           onArrived={(emergencyId) => {
-            void fetch(`${API}/api/er/emergencies/${emergencyId}/arrived`, {
+            void fetch(`${API}/api/admin/emergencies/${emergencyId}/arrive`, {
               method: "POST",
               headers: { Authorization: `Bearer ${token}` },
             }).then(onRefresh);
@@ -749,59 +772,22 @@ function BroadcastPanel({ token, onRefresh }: { token: string; onRefresh: () => 
   );
 }
 
-function DemoPanel({ token, onRefresh }: { token: string; onRefresh: () => void }) {
-  const [status, setStatus] = useState<DemoStatus>({});
-  const refresh = useCallback(() => {
-    void fetch(`${API}/api/demo/status`, { headers: { Authorization: `Bearer ${token}` } })
-      .then((res) => readJson<DemoStatus>(res))
-      .then(setStatus);
-  }, [token]);
-  useEffect(() => {
-    refresh();
-    const timer = window.setInterval(refresh, 2000);
-    return () => window.clearInterval(timer);
-  }, [refresh]);
-  const post = (path: string, body?: object) => {
-    void fetch(`${API}/api/demo/${path}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: body ? JSON.stringify(body) : "{}",
-    }).then(() => {
-      refresh();
-      onRefresh();
-    });
-  };
+function IncomingDispatchPanel({
+  incoming,
+  onDispatch,
+}: {
+  incoming: FloorCase[];
+  onDispatch: () => void;
+}) {
   return (
     <section className="card">
-      <h3>Demo scenario</h3>
+      <h3>Dispatch</h3>
       <p className="hint">
-        {status.running ? (status.paused ? "Paused" : "Running") : "Idle"}
-        {status.speed ? ` · ${status.speed}x` : ""}
-        {status.tick != null ? ` · tick ${status.tick}` : ""}
+        {incoming.length === 0 ? "No inbound ambulances." : `${incoming.length} inbound`}
       </p>
-      <div className="demo-actions">
-        <button type="button" className="btn" onClick={() => post("start", { speed: status.speed ?? 1 })}>
-          Start
-        </button>
-        <button type="button" className="btn" onClick={() => post("pause")}>
-          {status.paused ? "Resume" : "Pause"}
-        </button>
-        <button type="button" className="btn" onClick={() => post("speed", { speed: 1 })}>
-          1x
-        </button>
-        <button type="button" className="btn" onClick={() => post("speed", { speed: 2 })}>
-          2x
-        </button>
-        <button type="button" className="btn" onClick={() => post("speed", { speed: 5 })}>
-          5x
-        </button>
-        <button type="button" className="btn" onClick={() => post("reset")}>
-          Reset
-        </button>
-      </div>
+      <button type="button" className="btn btn--cta" onClick={onDispatch}>
+        Dispatch Patient
+      </button>
     </section>
   );
 }

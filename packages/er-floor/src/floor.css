@@ -597,6 +597,25 @@
   font-variant-numeric: tabular-nums;
   font-size: 0.8rem;
 }
+.ls-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.25rem 0;
+}
+.ls-card__badges em {
+  display: inline-block;
+}
+.ls-badge {
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--ls-line);
+  background: #102033;
+  color: var(--ls-muted);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 
 .ls-legend {
   display: flex;

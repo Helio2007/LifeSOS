@@ -10,6 +10,7 @@ function categoryOf(raw?: string | null): NoteCategory | "OTHER" {
   const value = (raw ?? "").toUpperCase();
   if (value === "DOCTOR") return "TREATMENT";
   if (value === "SYMPTOMS") return "OBSERVATION";
+  if (value === "TRANSPORT") return "HANDOFF";
   if ((NOTE_CATEGORIES as readonly string[]).includes(value)) return value as NoteCategory;
   return "OTHER";
 }
@@ -94,7 +95,17 @@ export function PatientNotesPanel({
               <div>
                 <strong>{patientNameOf(selected)}</strong>
                 <em>
-                  {selected.zoneCode ?? "Unassigned"} {selected.bedNumber ?? ""} · {selected.assignedDoctor ?? "No doctor"}
+                  {[
+                    selected.incidentType,
+                    `${selected.zoneCode ?? "Unassigned"} ${selected.bedNumber ?? ""}`.trim(),
+                    selected.assignedDoctor ?? "No doctor",
+                    selected.vitals
+                      ? `HR ${selected.vitals.heartRateBpm} BP ${selected.vitals.systolicMmhg}/${selected.vitals.diastolicMmhg} SpO2 ${selected.vitals.spo2Percent}%`
+                      : null,
+                    selected.vitals?.consciousness ? `AVPU ${selected.vitals.consciousness}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </em>
               </div>
               <span className={`ls-pri ls-pri--${priorityTone(String(selected.priority))}`}>{selected.priority}</span>

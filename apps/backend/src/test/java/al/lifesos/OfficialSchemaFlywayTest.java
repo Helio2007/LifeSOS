@@ -125,6 +125,18 @@ class OfficialSchemaFlywayTest {
 		assertThat(jdbc.queryForObject(
 				"SELECT status FROM emergencies WHERE id = '60000000-0000-0000-0000-000000000001'",
 				String.class)).isEqualTo("IN_TREATMENT");
+		assertThat(jdbc.queryForObject(
+				"""
+						SELECT count(*) FROM information_schema.columns
+						WHERE table_name = 'emergencies' AND column_name = 'incident_type'
+						""",
+				Long.class)).isEqualTo(1L);
+		assertThat(jdbc.queryForObject(
+				"""
+						SELECT count(*) FROM information_schema.columns
+						WHERE table_name = 'vital_signs' AND column_name = 'consciousness'
+						""",
+				Long.class)).isEqualTo(1L);
 	}
 
 }

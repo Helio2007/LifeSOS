@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import al.lifesos.er.ErCaseView;
 import al.lifesos.er.ErQueryService;
 import al.lifesos.fleet.AmbulanceGpsService;
 import al.lifesos.security.StaffPrincipal;
@@ -24,11 +25,17 @@ public class AdminController {
 	private final ErQueryService er;
 	private final AmbulanceGpsService gps;
 	private final AdminCommandService commands;
+	private final DispatchIncomingService dispatchIncoming;
 
-	public AdminController(ErQueryService er, AmbulanceGpsService gps, AdminCommandService commands) {
+	public AdminController(
+			ErQueryService er,
+			AmbulanceGpsService gps,
+			AdminCommandService commands,
+			DispatchIncomingService dispatchIncoming) {
 		this.er = er;
 		this.gps = gps;
 		this.commands = commands;
+		this.dispatchIncoming = dispatchIncoming;
 	}
 
 	/** Command Center overview. Admin cannot move patients or change clinical status. */
@@ -66,6 +73,16 @@ public class AdminController {
 		commands.setAmbulanceStatus(
 				(StaffPrincipal) authentication.getPrincipal(), id, body == null ? null : body.status());
 		return Map.of("id", id.toString(), "status", body.status());
+	}
+
+	@PostMapping("/dispatch-incoming")
+	public ErCaseView dispatchIncoming(@RequestBody DispatchIncomingRequest body, Authentication authentication) {
+		return dispatchIncoming.dispatch((StaffPrincipal) authentication.getPrincipal(), body);
+	}
+
+	@PostMapping("/emergencies/{id}/arrive")
+	public ErCaseView markArrived(@PathVariable UUID id, Authentication authentication) {
+		return dispatchIncoming.arriveNow((StaffPrincipal) authentication.getPrincipal(), id);
 	}
 
 }

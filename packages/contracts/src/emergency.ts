@@ -23,6 +23,7 @@ export interface Vitals {
   respiratoryRate: number;
   temperatureC: number;
   recordedAt: string;
+  consciousness?: string | null;
 }
 
 export interface TreatmentNote {
@@ -47,6 +48,7 @@ export interface Emergency {
   critical?: boolean;
   priority?: "CRITICAL" | "HIGH" | "MODERATE" | "LOW" | "URGENT" | "STABLE";
   origin?: "AMBULANCE" | "WALK_IN" | string | null;
+  incidentType?: string | null;
   eta?: string | null;
   zoneCode?: string | null;
   bedNumber?: string | null;

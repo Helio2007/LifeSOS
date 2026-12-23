@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { FloorBed, FloorCase, IntakePayload } from "./types";
 import { priorityTone } from "./types";
 import type { AmbulanceMarker } from "./LiveMap";
@@ -54,6 +54,11 @@ export function IncomingLane({
   });
 
   const selected = cases.find((item) => item.id === selectedId) ?? null;
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((n) => n + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   return (
     <aside className="ls-lane" aria-label="Incoming and triage">
@@ -95,19 +100,33 @@ export function IncomingLane({
                 }}
               >
                 <strong>{patientNameOf(item) || item.caseNumber || "Incoming patient"}</strong>
-                <em>
-                  {item.priority} · {String(item.status).replaceAll("_", " ")}
-                </em>
+                <span className="ls-card__badges">
+                  <em className={`ls-pri ls-pri--${tone}`}>{item.priority}</em>
+                  {item.incidentType ? <em className="ls-badge">{item.incidentType}</em> : null}
+                  <em className="ls-badge">{String(item.status).replaceAll("_", " ")}</em>
+                  {item.vitals?.consciousness ? (
+                    <em className="ls-badge">AVPU {item.vitals.consciousness}</em>
+                  ) : null}
+                </span>
                 <em>
                   {item.origin === "WALK_IN" ? "Walk-in" : item.ambulanceId ?? "Ambulance"}
                   {item.bedNumber ? ` · reserved ${item.bedNumber}` : ""}
+                  {item.patient?.age != null ? ` · ${item.patient.age}y` : ""}
+                  {item.patient?.sex ? ` · ${item.patient.sex}` : ""}
                 </em>
+                {item.vitals ? (
+                  <em>
+                    HR {item.vitals.heartRateBpm} · BP {item.vitals.systolicMmhg}/{item.vitals.diastolicMmhg} · SpO2{" "}
+                    {item.vitals.spo2Percent}%
+                    {item.vitals.temperatureC ? ` · ${item.vitals.temperatureC}°C` : ""}
+                  </em>
+                ) : null}
                 <em>{etaLabel(item)}</em>
                 {item.noBedAssigned ? <em className="ls-warn">No bed assigned</em> : null}
               </button>
               {canAssign && onArrived ? (
                 <button type="button" className="ls-incoming__arrive" onClick={() => onArrived(item.id)}>
-                  Arrived
+                  Mark Arrived Now
                 </button>
               ) : null}
             </article>

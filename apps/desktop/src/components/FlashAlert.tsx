@@ -38,6 +38,7 @@ export function FlashAlert() {
       <div className="flash__pulse" />
       <div className="flash__card">
         <p className="flash__kicker">
+          {pendingAlert.incidentType ? `${pendingAlert.incidentType} · ` : ""}
           {pendingAlert.critical ? "CRITICAL" : pendingAlert.priority ?? pendingAlert.status}
         </p>
         <h2 id="flash-title">{patient?.fullName ?? "Incoming patient"}</h2>
@@ -64,6 +65,16 @@ export function FlashAlert() {
               <dt>SpO2</dt>
               <dd>{vitals.spo2Percent}%</dd>
             </div>
+            <div>
+              <dt>Temp</dt>
+              <dd>{vitals.temperatureC}°C</dd>
+            </div>
+            {vitals.consciousness ? (
+              <div>
+                <dt>AVPU</dt>
+                <dd>{vitals.consciousness}</dd>
+              </div>
+            ) : null}
           </dl>
         ) : null}
         <p className="flash__symptoms">{(symptoms ?? []).join(" · ")}</p>

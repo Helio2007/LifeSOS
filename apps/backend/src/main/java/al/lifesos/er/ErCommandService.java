@@ -119,8 +119,9 @@ public class ErCommandService {
 		if (!access.emergencyExists(emergencyId)) {
 			throw ApiException.notFound("Unknown emergency");
 		}
-		if (!access.isHead(actor) && !"PARAMEDIC".equals(actor.role()) && !access.canAssign(actor)) {
-			throw ApiException.forbidden("Only a head doctor or the paramedic can mark arrival");
+		if (!access.isHead(actor) && !"PARAMEDIC".equals(actor.role()) && !access.isAdmin(actor)
+				&& !access.canAssign(actor)) {
+			throw ApiException.forbidden("Only a head doctor, admin, or the paramedic can mark arrival");
 		}
 		if ("PARAMEDIC".equals(actor.role())) {
 			Integer ok = jdbc.queryForObject(
@@ -276,7 +277,7 @@ public class ErCommandService {
 		}
 		List<Map<String, Object>> rows = jdbc.queryForList(
 				"""
-						SELECT e.id, e.status, e.assigned_bed_id, e.assigned_doctor_id,
+						SELECT e.id, e.status, e.assigned_bed_id, e.assigned_doctor_id, e.ambulance_id,
 						       e.en_route_at, e.arrived_at, e.treatment_started_at
 						FROM emergencies e
 						WHERE e.id = ?
@@ -356,6 +357,23 @@ public class ErCommandService {
 							WHERE id = ? AND status = 'RESERVED'
 							""",
 					bedId);
+		}
+		if ("ARRIVED".equals(rawTo)) {
+			UUID ambulanceId = (UUID) row.get("ambulance_id");
+			if (ambulanceId != null) {
+				jdbc.update(
+						"""
+								UPDATE ambulances SET status = 'AVAILABLE', updated_at = now()
+								WHERE id = ?
+								  AND NOT EXISTS (
+								    SELECT 1 FROM emergencies e
+								    WHERE e.ambulance_id = ambulances.id
+								      AND e.id <> ?
+								      AND e.status IN ('CREATED', 'EN_ROUTE')
+								  )
+								""",
+						ambulanceId, emergencyId);
+			}
 		}
 		if ("COMPLETED".equals(rawTo) && bedId != null) {
 			jdbc.update(

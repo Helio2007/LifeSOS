@@ -10,6 +10,7 @@ export interface FloorVitals {
   spo2Percent: number;
   respiratoryRate: number;
   temperatureC: number;
+  consciousness?: string | null;
 }
 
 export interface FloorCase {
@@ -29,6 +30,7 @@ export interface FloorCase {
   longitude?: number | null;
   noBedAssigned?: boolean;
   origin?: string | null;
+  incidentType?: string | null;
   patient?: { id?: string; fullName?: string | null; age?: number; sex?: string } | null;
   symptoms?: string[];
   vitals?: FloorVitals | null;
