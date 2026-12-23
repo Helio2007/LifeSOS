@@ -54,7 +54,7 @@ class RfidVerifyIT {
 		assertThat(session.displayRole()).isEqualTo("Head doctor");
 		assertThat(session.initials()).isEqualTo("EH");
 		assertThat(session.zoneCode()).isEqualTo("ER-A");
-		assertThat(session.myRooms()).containsExactly("ER-A", "ER-B");
+		assertThat(session.myRooms()).containsExactly("ER-A", "ER-B", "ICU", "TRAUMA");
 		assertThat(session.specialty()).isEqualTo("Emergency medicine");
 		assertThat(session.shiftStart()).isNotBlank();
 		assertThat(session.staffId()).isEqualTo("10000000-0000-0000-0000-000000000002");
