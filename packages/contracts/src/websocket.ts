@@ -11,28 +11,41 @@ export const WS_EVENTS = {
 
 export type WsEventName = (typeof WS_EVENTS)[keyof typeof WS_EVENTS];
 
+/** ErCaseView JSON from ErCommandService. */
+export type ErCasePayload = Emergency & {
+  caseNumber?: string | null;
+  bedStatus?: string | null;
+  noBedAssigned?: boolean;
+  assigned_bed_id?: string | null;
+  assignedBedId?: string | null;
+};
+
+/** Housekeeping map from AdminCommandService.markBedAvailable. */
+export type BedPatchPayload = {
+  id: string;
+  bedNumber?: string | null;
+  status: string;
+  patientName?: string | null;
+  priority?: string | null;
+  zoneCode?: string | null;
+};
+
 export interface EmergencyCreatedEvent {
   type: "emergency.created";
   occurredAt: string;
-  payload: Emergency;
+  payload: ErCasePayload;
 }
 
 export interface EmergencyUpdatedEvent {
   type: "emergency.updated";
   occurredAt: string;
-  payload: Emergency;
+  payload: ErCasePayload;
 }
 
 export interface BedUpdatedEvent {
   type: "bed.updated";
   occurredAt: string;
-  payload: {
-    id: string;
-    bedNumber: string;
-    status: string;
-    patientName?: string | null;
-    priority?: string | null;
-  };
+  payload: ErCasePayload | BedPatchPayload;
 }
 
 export interface AmbulanceLocationEvent {
@@ -42,11 +55,19 @@ export interface AmbulanceLocationEvent {
     ambulanceId: string;
     code?: string;
     status?: string;
-    lat?: number;
-    lng?: number;
+    lat?: number | null;
+    lng?: number | null;
+    latitude?: number | null;
+    longitude?: number | null;
     etaMinutes?: number | null;
     metersToHospital?: number | null;
     emergencyId?: string | null;
+    hospitalLat?: number | null;
+    hospitalLng?: number | null;
+    speed?: number | null;
+    heading?: number | null;
+    recordedAt?: string | null;
+    updatedBy?: string;
   };
 }
 
@@ -84,3 +105,9 @@ export type LifeSosWsEvent =
   | AmbulanceLocationEvent
   | IncomingAssignedEvent
   | AnnouncementEvent;
+
+export function isErCasePayload(
+  payload: ErCasePayload | BedPatchPayload | Record<string, unknown>,
+): payload is ErCasePayload {
+  return "patient" in payload || "caseNumber" in payload || "createdAt" in payload;
+}

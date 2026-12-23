@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -12,7 +13,7 @@ import type {
   EmergencyStatus,
   RfidVerifyResponse,
 } from "@lifesos/contracts";
-import { WS_EVENTS } from "@lifesos/contracts";
+import { WS_EVENTS, isErCasePayload } from "@lifesos/contracts";
 import type { AnnouncementBanner } from "@lifesos/er-floor";
 import { toAmbulanceMarkers, type AmbulanceMarker } from "@lifesos/er-floor";
 import { api, USE_MOCK } from "../api/client";
@@ -32,6 +33,7 @@ interface PersistedSession {
   loggedInAt: string;
   lastUid: string | null;
   selectedBedId: string | null;
+  selectedEmergencyId: string | null;
   selectedId: string | null;
   roomFilter: string;
 }
@@ -45,6 +47,7 @@ interface ErContextValue {
   rooms: ErRoomView[];
   selectedId: string | null;
   selectedBedId: string | null;
+  selectedEmergencyId: string | null;
   roomFilter: string;
   pendingAlert: Emergency | null;
   rfidError: string | null;
@@ -69,6 +72,7 @@ interface ErContextValue {
   lockDesk: () => void;
   selectCase: (id: string) => void;
   selectBed: (id: string | null) => void;
+  selectEmergency: (id: string | null) => void;
   setRoomFilter: (code: string) => void;
   ackAlert: () => void;
   updateStatus: (status: EmergencyStatus, emergencyId?: string) => Promise<void>;
@@ -83,6 +87,97 @@ const ErContext = createContext<ErContextValue | null>(null);
 async function pause(ms: number) {
   if (prefersReducedMotion()) return;
   await new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function patchRoomBeds(rooms: ErRoomView[], payload: Record<string, unknown>): ErRoomView[] {
+  const caseLike = isErCasePayload(payload);
+  const bedNumber = payload.bedNumber != null ? String(payload.bedNumber) : null;
+  const assigned = payload.assignedBedId ?? payload.assigned_bed_id;
+  const bedId =
+    !caseLike && payload.id
+      ? String(payload.id)
+      : assigned != null
+        ? String(assigned)
+        : null;
+  const emergencyId = caseLike && payload.id ? String(payload.id) : payload.emergencyId != null ? String(payload.emergencyId) : null;
+  const patientName =
+    payload.patientName != null
+      ? String(payload.patientName)
+      : payload.patient && typeof payload.patient === "object" && payload.patient !== null && "fullName" in payload.patient
+        ? String((payload.patient as { fullName?: string | null }).fullName ?? "")
+        : undefined;
+  let found = false;
+  const next = rooms.map((room) => ({
+    ...room,
+    beds: room.beds.map((bed) => {
+      if (emergencyId && bed.emergencyId === emergencyId && (!bedId || bed.id !== bedId) && (!bedNumber || bed.bedNumber !== bedNumber)) {
+        found = true;
+        return {
+          ...bed,
+          status: bed.status === "RESERVED" ? "AVAILABLE" : "NEEDS_CLEANING",
+          patientName: null,
+          emergencyId: null,
+          caseStatus: null,
+          priority: null,
+        };
+      }
+      const match = (bedId && bed.id === bedId) || (bedNumber && bed.bedNumber === bedNumber);
+      if (!match) return bed;
+      found = true;
+      const status = String(
+        payload.bedStatus ?? (!caseLike ? payload.status : undefined) ?? bed.status,
+      );
+      return {
+        ...bed,
+        status,
+        patientName: status === "AVAILABLE" ? null : (patientName ?? bed.patientName),
+        emergencyId: status === "AVAILABLE" || status === "NEEDS_CLEANING" ? null : (emergencyId ?? bed.emergencyId),
+        caseStatus: caseLike && payload.status ? String(payload.status) : bed.caseStatus,
+        priority: payload.priority != null ? String(payload.priority) : bed.priority,
+      };
+    }),
+  }));
+  return found ? next : rooms;
+}
+
+function patchAmbulanceMarkers(
+  prev: AmbulanceMarker[],
+  payload: Record<string, unknown>,
+): AmbulanceMarker[] {
+  const id = String(payload.ambulanceId ?? payload.id ?? "");
+  if (!id) return prev;
+  const lat = Number(payload.lat ?? payload.latitude);
+  const lng = Number(payload.lng ?? payload.longitude);
+  const hasFix = Number.isFinite(lat) && Number.isFinite(lng);
+  const code = payload.code != null ? String(payload.code) : undefined;
+  const status = payload.status != null ? String(payload.status) : undefined;
+  const etaMinutes = payload.etaMinutes == null ? undefined : Number(payload.etaMinutes);
+  const index = prev.findIndex((row) => row.id === id || (code && row.code === code));
+  if (index < 0) {
+    if (!hasFix) return prev;
+    return [
+      ...prev,
+      {
+        id,
+        code: code ?? id,
+        status: status ?? "BUSY",
+        lat,
+        lng,
+        etaMinutes: Number.isFinite(etaMinutes) ? etaMinutes : null,
+      },
+    ];
+  }
+  const current = prev[index];
+  const next = [...prev];
+  next[index] = {
+    ...current,
+    code: code ?? current.code,
+    status: status ?? current.status,
+    lat: hasFix ? lat : current.lat,
+    lng: hasFix ? lng : current.lng,
+    etaMinutes: Number.isFinite(etaMinutes as number) ? etaMinutes : current.etaMinutes,
+  };
+  return next;
 }
 
 function readSession(): PersistedSession | null {
@@ -104,6 +199,13 @@ export function ErProvider({ children }: { children: ReactNode }) {
   const [rooms, setRooms] = useState<ErRoomView[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(boot?.selectedId ?? null);
   const [selectedBedId, setSelectedBedId] = useState<string | null>(boot?.selectedBedId ?? null);
+  const [selectedEmergencyId, setSelectedEmergencyId] = useState<string | null>(
+    boot?.selectedEmergencyId ?? null,
+  );
+  const selectedBedRef = useRef(selectedBedId);
+  const selectedEmergencyRef = useRef(selectedEmergencyId);
+  selectedBedRef.current = selectedBedId;
+  selectedEmergencyRef.current = selectedEmergencyId;
   const [roomFilter, setRoomFilter] = useState(boot?.roomFilter || "ALL");
   const [pendingAlert, setPendingAlert] = useState<Emergency | null>(null);
   const [rfidError, setRfidError] = useState<string | null>(null);
@@ -223,22 +325,37 @@ export function ErProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (type === WS_EVENTS.AMBULANCE_LOCATION) {
-          void loadDesk(staff.token);
+          setAmbulances((prev) => patchAmbulanceMarkers(prev, payload));
+          if (payload.hospitalLat != null) setHospitalLat(Number(payload.hospitalLat));
+          if (payload.hospitalLng != null) setHospitalLng(Number(payload.hospitalLng));
           return;
         }
         if (type === WS_EVENTS.BED_UPDATED || type === WS_EVENTS.EMERGENCY_UPDATED) {
-          const zone = String(payload.zoneCode ?? "");
+          const zone = payload.zoneCode != null ? String(payload.zoneCode) : "";
           const movedBy = payload.movedBy ? String(payload.movedBy) : "the head doctor";
-          if (!isHead && zone && staff.myRooms && !staff.myRooms.includes(zone) && selectedBedId) {
+          const caseLike = isErCasePayload(payload);
+          const emergencyId = caseLike && payload.id ? String(payload.id) : null;
+          if (
+            !isHead &&
+            zone &&
+            staff.myRooms &&
+            !staff.myRooms.includes(zone) &&
+            (selectedEmergencyRef.current === emergencyId || selectedBedRef.current)
+          ) {
             setToast(`Moved to ${zone} by ${movedBy}`);
             setSelectedBedId(null);
+            setSelectedEmergencyId(null);
             setSelectedId(null);
           }
+          if (caseLike && payload.id) {
+            upsert(payload as unknown as Emergency);
+          }
+          setRooms((prev) => patchRoomBeds(prev, payload));
           void loadDesk(staff.token);
         }
       },
     });
-  }, [loadDesk, selectedBedId, staff]);
+  }, [loadDesk, staff, upsert]);
 
   useEffect(() => {
     let cancelled = false;
@@ -257,6 +374,7 @@ export function ErProvider({ children }: { children: ReactNode }) {
         setStaff(next);
         setLoggedInAt(saved.loggedInAt);
         setSelectedBedId(saved.selectedBedId);
+        setSelectedEmergencyId(saved.selectedEmergencyId ?? null);
         setSelectedId(saved.selectedId);
         setRoomFilter(saved.roomFilter || "ALL");
         setLastUid(saved.lastUid);
@@ -267,6 +385,7 @@ export function ErProvider({ children }: { children: ReactNode }) {
           setStaff(null);
           setLoggedInAt(null);
           setSelectedBedId(null);
+          setSelectedEmergencyId(null);
           setSelectedId(null);
         }
       }
@@ -287,11 +406,12 @@ export function ErProvider({ children }: { children: ReactNode }) {
       loggedInAt: loggedInAt ?? new Date().toISOString(),
       lastUid,
       selectedBedId,
+      selectedEmergencyId,
       selectedId,
       roomFilter,
     };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(payload));
-  }, [staff, loggedInAt, lastUid, selectedBedId, selectedId, roomFilter]);
+  }, [staff, loggedInAt, lastUid, selectedBedId, selectedEmergencyId, selectedId, roomFilter]);
 
   const verifyRfid = useCallback(
     async (uid: string) => {
@@ -308,6 +428,7 @@ export function ErProvider({ children }: { children: ReactNode }) {
         setStaff(next);
         setLoggedInAt(new Date().toISOString());
         setSelectedBedId(null);
+        setSelectedEmergencyId(null);
         setSelectedId(null);
         setUnknownUid(null);
         await loadDesk(next.token);
@@ -340,6 +461,7 @@ export function ErProvider({ children }: { children: ReactNode }) {
         setStaff(next);
         setLoggedInAt(new Date().toISOString());
         setSelectedBedId(null);
+        setSelectedEmergencyId(null);
         setSelectedId(null);
         setUnknownUid(null);
         const cards = await api.demoCards();
@@ -367,6 +489,7 @@ export function ErProvider({ children }: { children: ReactNode }) {
     setEmergencies([]);
     setSelectedId(null);
     setSelectedBedId(null);
+    setSelectedEmergencyId(null);
     setRoomFilter("ALL");
     setPendingAlert(null);
     setAmbulances([]);
@@ -381,6 +504,11 @@ export function ErProvider({ children }: { children: ReactNode }) {
 
   const selectBed = useCallback((id: string | null) => {
     setSelectedBedId(id);
+  }, []);
+
+  const selectEmergency = useCallback((id: string | null) => {
+    setSelectedEmergencyId(id);
+    setSelectedId(id);
   }, []);
 
   const ackAlert = useCallback(() => {
@@ -438,7 +566,12 @@ export function ErProvider({ children }: { children: ReactNode }) {
       try {
         const updated = await api.movePatient(actor.token, emergencyId, toBedId);
         upsert(updated);
+        setSelectedEmergencyId(emergencyId);
         await loadDesk(actor.token);
+      } catch (error) {
+        const message = error instanceof ApiError ? error.message : "Move failed";
+        setToast(message);
+        throw error;
       } finally {
         setBusy(false);
       }
@@ -511,6 +644,7 @@ export function ErProvider({ children }: { children: ReactNode }) {
       rooms,
       selectedId,
       selectedBedId,
+      selectedEmergencyId,
       roomFilter,
       pendingAlert,
       rfidError,
@@ -535,6 +669,7 @@ export function ErProvider({ children }: { children: ReactNode }) {
       lockDesk,
       selectCase,
       selectBed,
+      selectEmergency,
       setRoomFilter,
       ackAlert,
       updateStatus,
@@ -551,6 +686,7 @@ export function ErProvider({ children }: { children: ReactNode }) {
       rooms,
       selectedId,
       selectedBedId,
+      selectedEmergencyId,
       roomFilter,
       pendingAlert,
       rfidError,
@@ -575,6 +711,7 @@ export function ErProvider({ children }: { children: ReactNode }) {
       lockDesk,
       selectCase,
       selectBed,
+      selectEmergency,
       ackAlert,
       updateStatus,
       addNote,

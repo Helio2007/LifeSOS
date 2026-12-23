@@ -62,6 +62,8 @@ export function toAmbulanceMarkers(
     .filter((row) => Number.isFinite(row.lat) && Number.isFinite(row.lng));
 }
 
+type LeafletEl = HTMLDivElement & { _leaflet_id?: number };
+
 export function LiveMap({
   hospitalLat = 41.3342,
   hospitalLng = 19.8348,
@@ -75,35 +77,72 @@ export function LiveMap({
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const hospitalMarker = useRef<L.Marker | null>(null);
   const markers = useRef<Map<string, L.Marker>>(new Map());
   const trails = useRef<Map<string, L.Polyline>>(new Map());
   const display = useRef<Map<string, { lat: number; lng: number }>>(new Map());
+  const rafs = useRef<number[]>([]);
+  const ambulancesRef = useRef(ambulances);
+  ambulancesRef.current = ambulances;
 
   useEffect(() => {
-    if (!ref.current || mapRef.current) return;
-    const map = L.map(ref.current, {
+    const el = ref.current as LeafletEl | null;
+    if (!el) return;
+    if (el._leaflet_id) {
+      delete el._leaflet_id;
+    }
+    const map = L.map(el, {
       zoomControl: !compact,
       attributionControl: !compact,
       dragging: !compact,
       scrollWheelZoom: !compact,
-    }).setView([hospitalLat, hospitalLng], compact ? 13 : 13);
+    }).setView([hospitalLat, hospitalLng], 13);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: compact ? "" : "&copy; OpenStreetMap",
     }).addTo(map);
-    L.marker([hospitalLat, hospitalLng], { icon: dot("#7ad3ff"), title: "Hospital" }).addTo(map);
+    hospitalMarker.current = L.marker([hospitalLat, hospitalLng], {
+      icon: dot("#7ad3ff"),
+      title: "Hospital",
+    }).addTo(map);
     mapRef.current = map;
+    const ready = requestAnimationFrame(() => map.invalidateSize());
     return () => {
+      cancelAnimationFrame(ready);
+      for (const id of rafs.current) cancelAnimationFrame(id);
+      rafs.current = [];
+      markers.current.forEach((marker) => marker.remove());
+      markers.current.clear();
+      trails.current.forEach((line) => line.remove());
+      trails.current.clear();
+      display.current.clear();
+      hospitalMarker.current?.remove();
+      hospitalMarker.current = null;
       map.remove();
       mapRef.current = null;
+      delete el._leaflet_id;
     };
-  }, [compact, hospitalLat, hospitalLng]);
+    // Map container must be created once. Center and markers update in later effects.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    hospitalMarker.current?.setLatLng([hospitalLat, hospitalLng]);
+  }, [hospitalLat, hospitalLng]);
+
+  const signature = ambulances
+    .map((amb) => `${amb.id}:${amb.lat}:${amb.lng}:${amb.status}:${amb.etaMinutes ?? ""}:${amb.trail?.length ?? 0}`)
+    .join("|");
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    for (const id of rafs.current) cancelAnimationFrame(id);
+    rafs.current = [];
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    for (const amb of ambulances) {
+    const seen = new Set<string>();
+    for (const amb of ambulancesRef.current) {
       if (amb.lat == null || amb.lng == null) continue;
+      seen.add(amb.id);
       const color = COLORS[amb.status] ?? COLORS.BUSY;
       let marker = markers.current.get(amb.id);
       if (!marker) {
@@ -119,28 +158,42 @@ export function LiveMap({
         } else {
           const start = performance.now();
           const origin = { ...from };
+          const targetLat = amb.lat;
+          const targetLng = amb.lng;
+          const live = marker;
           const tick = (now: number) => {
+            if (!mapRef.current) return;
             const t = Math.min(1, (now - start) / 380);
-            const lat = origin.lat + (amb.lat - origin.lat) * t;
-            const lng = origin.lng + (amb.lng - origin.lng) * t;
-            marker!.setLatLng([lat, lng]);
+            const lat = origin.lat + (targetLat - origin.lat) * t;
+            const lng = origin.lng + (targetLng - origin.lng) * t;
+            live.setLatLng([lat, lng]);
             display.current.set(amb.id, { lat, lng });
-            if (t < 1) requestAnimationFrame(tick);
+            if (t < 1) {
+              const frame = requestAnimationFrame(tick);
+              rafs.current.push(frame);
+            }
           };
-          requestAnimationFrame(tick);
+          const frame = requestAnimationFrame(tick);
+          rafs.current.push(frame);
         }
       }
-      marker.bindTooltip(
-        `${amb.code} · ${amb.status}${amb.etaMinutes ? ` · ETA ${amb.etaMinutes} min` : ""}`,
-      );
+      marker.bindTooltip(`${amb.code} · ${amb.status}${amb.etaMinutes ? ` · ETA ${amb.etaMinutes} min` : ""}`);
       if (amb.trail && amb.trail.length > 1) {
         const line = trails.current.get(amb.id);
-        const latlngs = amb.trail.map((p) => [p.lat, p.lng] as [number, number]);
+        const latlngs = amb.trail.map((point) => [point.lat, point.lng] as [number, number]);
         if (line) line.setLatLngs(latlngs);
         else trails.current.set(amb.id, L.polyline(latlngs, { color, weight: 3, opacity: 0.7 }).addTo(map));
       }
     }
-  }, [ambulances]);
+    for (const [id, marker] of [...markers.current.entries()]) {
+      if (seen.has(id)) continue;
+      marker.remove();
+      markers.current.delete(id);
+      trails.current.get(id)?.remove();
+      trails.current.delete(id);
+      display.current.delete(id);
+    }
+  }, [signature]);
 
   return <div ref={ref} className={compact ? "ls-mini-map" : "ls-live-map"} />;
 }

@@ -12,6 +12,7 @@ export function BedSeat({
   onSelect,
   onDropCase,
   onHover,
+  onDragEnd,
 }: {
   bed: FloorBed;
   selected: boolean;
@@ -22,6 +23,7 @@ export function BedSeat({
   onSelect: (bed: FloorBed) => void;
   onDropCase: (bed: FloorBed) => void;
   onHover: (bed: FloorBed | null) => void;
+  onDragEnd?: () => void;
 }) {
   const tone = priorityTone(bed.priority);
   const status = String(bed.status);
@@ -36,6 +38,7 @@ export function BedSeat({
     ripple ? "ls-bed--ripple" : "",
     sweep ? "ls-bed--sweep" : "",
     mine ? "ls-bed--mine" : "",
+    assignMode && (status === "AVAILABLE" || status === "RESERVED") ? "ls-bed--target" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -51,8 +54,8 @@ export function BedSeat({
       style={{ left: `${(bed.x / FLOOR_W) * 100}%`, top: `${(bed.y / FLOOR_H) * 100}%` }}
       aria-label={label}
       aria-pressed={selected}
-      draggable={status === "OCCUPIED"}
-      disabled={assignMode && status !== "AVAILABLE" && status !== "RESERVED"}
+      draggable={status === "OCCUPIED" || status === "RESERVED"}
+      disabled={status === "OUT_OF_SERVICE"}
       onMouseEnter={() => onHover(bed)}
       onMouseLeave={() => onHover(null)}
       onFocus={() => onHover(bed)}
@@ -65,11 +68,12 @@ export function BedSeat({
         }
       }}
       onDragStart={(event) => {
-        if (status === "OCCUPIED" && bed.emergencyId) {
+        if ((status === "OCCUPIED" || status === "RESERVED") && bed.emergencyId) {
           event.dataTransfer.setData("text/lifesos-case", bed.emergencyId);
           event.dataTransfer.effectAllowed = "move";
         }
       }}
+      onDragEnd={() => onDragEnd?.()}
       onDragOver={(event) => {
         if (status === "AVAILABLE") {
           event.preventDefault();

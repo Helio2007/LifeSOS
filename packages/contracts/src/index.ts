@@ -11,6 +11,7 @@ export {
 
 export {
   WS_EVENTS,
+  isErCasePayload,
   type WsEventName,
   type EmergencyCreatedEvent,
   type EmergencyUpdatedEvent,
@@ -19,6 +20,8 @@ export {
   type IncomingAssignedEvent,
   type AnnouncementEvent,
   type LifeSosWsEvent,
+  type ErCasePayload,
+  type BedPatchPayload,
 } from "./websocket";
 
 export {

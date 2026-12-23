@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   AnnouncementBanners,
   DoctorPanel,
+  FloorErrorBoundary,
   IncomingLane,
   LiveErFloor,
   enrichDoctor,
@@ -27,6 +28,8 @@ export function ErShell() {
     loggedInAt,
     selectedBedId,
     selectBed,
+    selectedEmergencyId,
+    selectEmergency,
     roomFilter,
     setRoomFilter,
     ambulances,
@@ -67,13 +70,15 @@ export function ErShell() {
     [myPatients],
   );
   const selectedCaseId =
+    selectedEmergencyId ??
     floorCases.find(
       (item) =>
         item.bedNumber &&
         floorRooms.some((room) =>
           room.beds.some((bed) => bed.id === selectedBedId && bed.bedNumber === item.bedNumber),
         ),
-    )?.id ?? null;
+    )?.id ??
+    null;
 
   return (
     <div className={doctor ? "shell shell--floor shell--doctor" : "shell shell--floor"}>
@@ -108,10 +113,11 @@ export function ErShell() {
             patients={myPatients}
             selectedCaseId={selectedCaseId}
             onSelectPatient={(item) => {
+              selectEmergency(item.id);
               const bed = rooms
                 .flatMap((room) => room.beds)
-                .find((row) => row.bedNumber === item.bedNumber);
-              if (bed) selectBed(bed.id);
+                .find((row) => row.bedNumber && row.bedNumber === item.bedNumber);
+              selectBed(bed?.id ?? null);
               if (roomFilter !== "ALL" && item.zoneCode && roomFilter !== item.zoneCode) {
                 setRoomFilter(item.zoneCode);
               }
@@ -124,6 +130,7 @@ export function ErShell() {
       {staff ? (
         <div className="shell__main">
         <AnnouncementBanners items={announcements} onAck={ackAnnouncement} />
+        <FloorErrorBoundary name="er-floor">
         <LiveErFloor
           rooms={floorRooms}
           incoming={incoming}
@@ -132,6 +139,8 @@ export function ErShell() {
           zoneCode={staff.zoneCode}
           selectedBedId={selectedBedId}
           onSelectBedId={selectBed}
+          selectedEmergencyId={selectedEmergencyId}
+          onSelectEmergencyId={selectEmergency}
           roomFilter={roomFilter}
           onRoomFilter={setRoomFilter}
           mineBedIds={mineBedIds}
@@ -147,9 +156,7 @@ export function ErShell() {
           onStatus={(emergencyId, status) => {
             void updateStatus(status, emergencyId);
           }}
-          onMove={(emergencyId, bed) => {
-            void movePatient(emergencyId, bed.id);
-          }}
+          onMove={(emergencyId, bed) => movePatient(emergencyId, bed.id)}
           onBedStatus={(bed, status) => {
             void setBedStatus(bed.id, status);
           }}
@@ -157,6 +164,7 @@ export function ErShell() {
             void addNote(text, emergencyId);
           }}
         />
+        </FloorErrorBoundary>
         </div>
       ) : null}
     </div>

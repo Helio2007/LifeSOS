@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CaseStatus, FloorBed, FloorCase, FloorRoomInput, LiveErFloorProps } from "./types";
-import { mergeFloor } from "./layout";
+import { isPersistedBed, mergeFloor } from "./layout";
 import { FloorMap } from "./FloorMap";
 import { IncomingLane } from "./IncomingLane";
 import { LiveMap } from "./LiveMap";
 import { PatientPanel } from "./PatientPanel";
 import { StatusLegend } from "./StatusLegend";
+import { FloorErrorBoundary } from "./FloorErrorBoundary";
+import { patientNameOf } from "./names";
+import { followSelection, indexBeds, indexCases, mergeById, panelCase } from "./floorStore";
 
 const INBOUND = new Set(["CREATED", "EN_ROUTE"]);
 
@@ -32,6 +35,8 @@ export function LiveErFloor({
   onNote,
   selectedBedId: selectedBedIdProp,
   onSelectBedId,
+  selectedEmergencyId: selectedEmergencyIdProp,
+  onSelectEmergencyId,
   roomFilter,
   onRoomFilter,
   mineBedIds = [],
@@ -45,8 +50,13 @@ export function LiveErFloor({
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [internalFilter, setInternalFilter] = useState("ALL");
   const [internalBedId, setInternalBedId] = useState<string | null>(null);
+  const [internalEmergencyId, setInternalEmergencyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [dragEmergencyId, setDragEmergencyId] = useState<string | null>(null);
   const filter = roomFilter ?? internalFilter;
   const selectedBedId = selectedBedIdProp !== undefined ? selectedBedIdProp : internalBedId;
+  const selectedEmergencyId =
+    selectedEmergencyIdProp !== undefined ? selectedEmergencyIdProp : internalEmergencyId;
   const setFilter = (code: string) => {
     onRoomFilter?.(code);
     if (roomFilter === undefined) setInternalFilter(code);
@@ -55,12 +65,15 @@ export function LiveErFloor({
     onSelectBedId?.(id);
     if (selectedBedIdProp === undefined) setInternalBedId(id);
   };
+  const setSelectedEmergencyId = (id: string | null) => {
+    onSelectEmergencyId?.(id);
+    if (selectedEmergencyIdProp === undefined) setInternalEmergencyId(id);
+  };
   const [incomingId, setIncomingId] = useState<string | null>(null);
   const [rippleId, setRippleId] = useState<string | null>(null);
   const [sweepId, setSweepId] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<Record<string, Partial<FloorBed>>>({});
   const [localCases, setLocalCases] = useState<FloorCase[]>([]);
-  const [hiddenIncoming, setHiddenIncoming] = useState<string[]>([]);
   const prevSig = useRef<Map<string, string>>(new Map());
 
   const pulse = useCallback((bedId: string, sweep = false) => {
@@ -91,38 +104,104 @@ export function LiveErFloor({
     return rooms.filter((room) => room.code === filter);
   }, [filter, rooms]);
 
-  const allCases = useMemo(() => {
-    const byId = new Map<string, FloorCase>();
-    for (const item of [...apiCases, ...apiIncoming, ...localCases]) {
-      byId.set(item.id, item);
+  const allCases = useMemo(
+    () => mergeById(localCases, apiIncoming, apiCases),
+    [apiCases, apiIncoming, localCases],
+  );
+
+  useEffect(() => {
+    setOverlay((current) => {
+      if (Object.keys(current).length === 0) return current;
+      const next = { ...current };
+      for (const bed of apiRooms.flatMap((room) => room.beds)) {
+        const extra = next[bed.id] ?? next[bed.bedNumber];
+        if (!extra) continue;
+        const caughtUp =
+          extra.status &&
+          bed.status === extra.status &&
+          (extra.emergencyId === undefined || bed.emergencyId === extra.emergencyId);
+        const arrived = extra.status === "RESERVED" && bed.status === "OCCUPIED";
+        const movedOn = extra.emergencyId && bed.emergencyId && bed.emergencyId !== extra.emergencyId;
+        const vacated = extra.emergencyId && !bed.emergencyId && bed.status !== extra.status;
+        if (caughtUp || arrived || movedOn || vacated) {
+          delete next[bed.id];
+          delete next[bed.bedNumber];
+        }
+      }
+      return next;
+    });
+    setLocalCases((current) => {
+      if (current.length === 0) return current;
+      const apiIds = new Set([...apiCases, ...apiIncoming].map((item) => item.id));
+      return current.filter((item) => {
+        if (!apiIds.has(item.id)) return true;
+        const fresh = [...apiCases, ...apiIncoming].find((row) => row.id === item.id);
+        if (!fresh) return true;
+        if (item.bedNumber && fresh.bedNumber && item.bedNumber !== fresh.bedNumber) return false;
+        if (item.status !== fresh.status) return false;
+        if (Boolean(item.noBedAssigned) !== Boolean(fresh.noBedAssigned)) return false;
+        return false;
+      });
+    });
+  }, [apiCases, apiIncoming, apiRooms]);
+
+  const incoming = useMemo(() => inbound(allCases), [allCases]);
+
+  const selectedIncoming =
+    incoming.find((item) => item.id === incomingId || item.id === selectedEmergencyId) ?? null;
+
+  useEffect(() => {
+    const visible = new Set(
+      (filter === "ALL" ? rooms : rooms.filter((room) => room.code === filter)).map((room) => room.code),
+    );
+    if (role === "DOCTOR" && zoneCode) {
+      visible.clear();
+      visible.add(zoneCode);
     }
-    return [...byId.values()];
-  }, [apiCases, apiIncoming, localCases]);
+    const followed = followSelection(
+      {
+        beds: indexBeds(rooms),
+        cases: indexCases(allCases),
+        selectedEmergencyId,
+        selectedBedId,
+        dragEmergencyId,
+        notice,
+      },
+      role === "HEAD_DOCTOR" && filter === "ALL" ? null : visible,
+    );
+    if (followed.notice && followed.notice !== notice) {
+      setNotice(followed.notice);
+    }
+    if (followed.selectedEmergencyId !== selectedEmergencyId) {
+      setSelectedEmergencyId(followed.selectedEmergencyId);
+    }
+    if (followed.selectedBedId !== selectedBedId) {
+      setSelectedBedId(followed.selectedBedId);
+    }
+    if (followed.selectedEmergencyId && incoming.some((item) => item.id === followed.selectedEmergencyId)) {
+      setIncomingId(followed.selectedEmergencyId);
+    }
+    // Selection is derived from the latest keyed store; avoid looping on setter identities.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allCases, dragEmergencyId, filter, incoming, rooms, role, selectedBedId, selectedEmergencyId, zoneCode]);
 
-  const incoming = useMemo(() => {
-    const hidden = new Set(hiddenIncoming);
-    return inbound(allCases).filter((item) => !hidden.has(item.id));
-  }, [allCases, hiddenIncoming]);
-
-  const selectedIncoming = incoming.find((item) => item.id === incomingId) ?? null;
+  const snapshot = useMemo(
+    () => ({
+      beds: indexBeds(rooms),
+      cases: indexCases(allCases),
+      selectedEmergencyId,
+      selectedBedId,
+      dragEmergencyId,
+      notice,
+    }),
+    [allCases, dragEmergencyId, notice, rooms, selectedBedId, selectedEmergencyId],
+  );
   const selectedBed =
-    rooms.flatMap((room) => room.beds).find((bed) => bed.id === selectedBedId) ?? null;
-  const selectedCase =
-    allCases.find((item) => item.id === selectedBed?.emergencyId) ??
-    allCases.find(
-      (item) =>
-        Boolean(selectedBed?.bedNumber) &&
-        item.bedNumber === selectedBed?.bedNumber &&
-        selectedBed?.status === "OCCUPIED",
-    ) ??
-    (selectedBed?.patientName
-      ? ({
-          id: selectedBed.emergencyId ?? selectedBed.id,
-          status: (selectedBed.caseStatus as CaseStatus) ?? "IN_TREATMENT",
-          priority: selectedBed.priority ?? "MODERATE",
-          patient: { fullName: selectedBed.patientName },
-        } satisfies FloorCase)
+    (selectedBedId ? snapshot.beds[selectedBedId] : null) ??
+    (selectedEmergencyId
+      ? Object.values(snapshot.beds).find((bed) => bed.emergencyId === selectedEmergencyId) ?? null
       : null);
+  const selectedCase = panelCase(snapshot);
 
   const counts = useMemo(() => {
     const beds = rooms.flatMap((room) => room.beds);
@@ -147,16 +226,35 @@ export function LiveErFloor({
 
   const occupy = useCallback(
     (bed: FloorBed, floorCase: FloorCase) => {
+      if (!isPersistedBed(bed)) {
+        setDragEmergencyId(null);
+        setNotice("That bed is not in this hospital");
+        return;
+      }
       const inboundCase = INBOUND.has(String(floorCase.status));
       const occupied: Partial<FloorBed> = {
         status: inboundCase ? "RESERVED" : "OCCUPIED",
-        patientName: floorCase.patient.fullName,
+        patientName: patientNameOf(floorCase) || bed.patientName,
         priority: floorCase.priority,
         emergencyId: floorCase.id,
         caseStatus: inboundCase ? floorCase.status : "IN_TREATMENT",
         statusChangedAt: new Date().toISOString(),
       };
-      setOverlay((current) => ({ ...current, [bed.id]: occupied }));
+      setOverlay((current) => {
+        const next: Record<string, Partial<FloorBed>> = { ...current, [bed.id]: occupied };
+        for (const [key, extra] of Object.entries(current)) {
+          if (extra.emergencyId === floorCase.id && key !== bed.id && key !== bed.bedNumber) {
+            next[key] = {
+              status: "NEEDS_CLEANING",
+              patientName: null,
+              priority: null,
+              emergencyId: null,
+              caseStatus: null,
+            };
+          }
+        }
+        return next;
+      });
       setLocalCases((current) => {
         const next: FloorCase = {
           ...floorCase,
@@ -164,60 +262,115 @@ export function LiveErFloor({
           bedNumber: bed.bedNumber,
           zoneCode: bed.roomCode,
           bedStatus: inboundCase ? "RESERVED" : "OCCUPIED",
+          noBedAssigned: false,
         };
         return [next, ...current.filter((item) => item.id !== floorCase.id)];
       });
-      if (!inboundCase) {
-        setHiddenIncoming((current) => [...current, floorCase.id]);
-      }
-      setIncomingId(null);
+      setIncomingId(inboundCase ? floorCase.id : null);
+      setSelectedEmergencyId(floorCase.id);
       pulse(bed.id, true);
       onAssign?.(floorCase.id, { ...bed, ...occupied } as FloorBed);
-      onMove?.(floorCase.id, { ...bed, ...occupied } as FloorBed);
+      const result = onMove?.(floorCase.id, { ...bed, ...occupied } as FloorBed);
+      void Promise.resolve(result).catch((error: unknown) => {
+        setDragEmergencyId(null);
+        setNotice(error instanceof Error ? error.message : "Move failed");
+      });
     },
     [onAssign, onMove, pulse],
   );
 
+  const requestMove = useCallback(
+    (emergencyId: string, bed: FloorBed) => {
+      if (!isPersistedBed(bed)) {
+        setDragEmergencyId(null);
+        setNotice("That bed is not in this hospital");
+        return;
+      }
+      setDragEmergencyId(emergencyId);
+      const result = onMove?.(emergencyId, bed);
+      void Promise.resolve(result)
+        .then(() => {
+          setSelectedEmergencyId(emergencyId);
+          setDragEmergencyId(null);
+          setNotice(null);
+        })
+        .catch((error: unknown) => {
+          setDragEmergencyId(null);
+          setNotice(error instanceof Error ? error.message : "Move failed");
+        });
+    },
+    [onMove],
+  );
+
   const onSelectBed = useCallback(
     (bed: FloorBed) => {
+      const currentEmergency =
+        selectedEmergencyId ??
+        roomsRef.current.flatMap((room) => room.beds).find((item) => item.id === selectedBedId)?.emergencyId ??
+        null;
       const current =
-        roomsRef.current.flatMap((room) => room.beds).find((item) => item.id === selectedBedId) ?? null;
+        roomsRef.current.flatMap((room) => room.beds).find((item) => item.emergencyId === currentEmergency) ??
+        roomsRef.current.flatMap((room) => room.beds).find((item) => item.id === selectedBedId) ??
+        null;
       if (
         role === "HEAD_DOCTOR" &&
-        current?.status === "OCCUPIED" &&
+        current &&
+        (current.status === "OCCUPIED" || current.status === "RESERVED") &&
         current.emergencyId &&
         bed.status === "AVAILABLE" &&
         bed.id !== current.id
       ) {
-        onMove?.(current.emergencyId, bed);
-        setSelectedBedId(bed.id);
+        requestMove(current.emergencyId, bed);
         return;
       }
+      setNotice(null);
       setSelectedBedId(bed.id);
+      if (bed.emergencyId) {
+        setSelectedEmergencyId(bed.emergencyId);
+        setIncomingId(incoming.some((item) => item.id === bed.emergencyId) ? bed.emergencyId : null);
+        return;
+      }
+      if (selectedIncoming || incomingId) {
+        return;
+      }
+      setSelectedEmergencyId(null);
+      setIncomingId(null);
     },
-    [onMove, role, selectedBedId],
+    [incoming, requestMove, role, selectedBedId, selectedEmergencyId],
   );
 
   const onDropCase = useCallback(
     (bed: FloorBed) => {
-      if (role !== "HEAD_DOCTOR" || bed.status !== "AVAILABLE") return;
-      if (selectedIncoming) {
-        setSelectedBedId(bed.id);
-        occupy(bed, selectedIncoming);
+      if (role !== "HEAD_DOCTOR" || (bed.status !== "AVAILABLE" && bed.status !== "RESERVED")) {
+        setDragEmergencyId(null);
         return;
       }
-      const current =
-        roomsRef.current.flatMap((room) => room.beds).find((item) => item.id === selectedBedId) ?? null;
-      if (current?.status === "OCCUPIED" && current.emergencyId) {
-        onMove?.(current.emergencyId, bed);
-        setSelectedBedId(bed.id);
+      if (selectedIncoming) {
+        occupy(bed, selectedIncoming);
+        setDragEmergencyId(null);
+        return;
       }
+      const dragged = dragEmergencyId ?? selectedEmergencyId;
+      const current =
+        roomsRef.current.flatMap((room) => room.beds).find((item) => item.emergencyId === dragged) ??
+        roomsRef.current.flatMap((room) => room.beds).find((item) => item.id === selectedBedId) ??
+        null;
+      if (current?.emergencyId) {
+        requestMove(current.emergencyId, bed);
+        return;
+      }
+      setDragEmergencyId(null);
     },
-    [occupy, onMove, role, selectedBedId, selectedIncoming],
+    [dragEmergencyId, occupy, requestMove, role, selectedBedId, selectedEmergencyId, selectedIncoming],
   );
 
   const confirmAssign = useCallback(() => {
-    if (role !== "HEAD_DOCTOR" || !selectedBed || selectedBed.status !== "AVAILABLE" || !selectedIncoming) {
+    if (
+      role !== "HEAD_DOCTOR" ||
+      !selectedBed ||
+      (selectedBed.status !== "AVAILABLE" && selectedBed.status !== "RESERVED") ||
+      !selectedIncoming
+    ) {
       return;
     }
     occupy(selectedBed, selectedIncoming);
@@ -248,7 +401,7 @@ export function LiveErFloor({
       setLocalCases((current) => {
         const hit = allCases.find((item) => item.id === selectedBed.emergencyId);
         if (!hit) return current;
-        return [{ ...hit, status }, ...current.filter((item) => item.id !== hit.id)];
+        return [{ ...hit, status, bedStatus: status === "COMPLETED" ? "NEEDS_CLEANING" : hit.bedStatus }, ...current.filter((item) => item.id !== hit.id)];
       });
       setOverlay((current) => ({
         ...current,
@@ -265,7 +418,10 @@ export function LiveErFloor({
     [allCases, onStatus, pulse, role, selectedBed, zoneCode],
   );
 
-  const moveArmed = role === "HEAD_DOCTOR" && selectedBed?.status === "OCCUPIED" && Boolean(selectedBed.emergencyId);
+  const moveArmed =
+    role === "HEAD_DOCTOR" &&
+    Boolean(selectedEmergencyId) &&
+    (selectedBed?.status === "OCCUPIED" || selectedBed?.status === "RESERVED");
   const assignMode = role === "HEAD_DOCTOR" && (Boolean(selectedIncoming) || moveArmed);
   const canTreat =
     (role === "DOCTOR" || role === "HEAD_DOCTOR") &&
@@ -320,53 +476,79 @@ export function LiveErFloor({
         </div>
         <StatusLegend />
       </header>
-      {toast ? <p className="ls-toast">{toast}</p> : null}
+      {toast || notice ? <p className="ls-toast">{toast ?? notice}</p> : null}
       {ambulances.length > 0 ? (
-        <LiveMap ambulances={ambulances} hospitalLat={hospitalLat} hospitalLng={hospitalLng} />
+        <FloorErrorBoundary name="map">
+          <LiveMap ambulances={ambulances} hospitalLat={hospitalLat} hospitalLng={hospitalLng} />
+        </FloorErrorBoundary>
       ) : null}
       <div className={`ls-body${showIncoming ? "" : " ls-body--wide"}`}>
         {showIncoming ? (
-          <IncomingLane
-            cases={incoming}
-            selectedId={incomingId}
-            onSelect={(item) => setIncomingId(item.id === incomingId ? null : item.id)}
-            ambulances={ambulances}
-            hospitalLat={hospitalLat}
-            hospitalLng={hospitalLng}
-            canAssign={role === "HEAD_DOCTOR"}
-            freeBeds={rooms.flatMap((room) => room.beds).filter((bed) => bed.status === "AVAILABLE")}
-            onAssign={(emergencyId, bed) => {
-              const hit = allCases.find((item) => item.id === emergencyId);
-              if (hit) occupy(bed, hit);
-            }}
-            onArrived={onArrived}
-          />
+          <FloorErrorBoundary name="incoming">
+            <IncomingLane
+              cases={incoming}
+              selectedId={incomingId ?? selectedEmergencyId}
+              onSelect={(item) => {
+                const next = item.id === incomingId ? null : item.id;
+                setIncomingId(next);
+                setSelectedEmergencyId(next);
+                setSelectedBedId(null);
+                setNotice(null);
+              }}
+              ambulances={ambulances}
+              hospitalLat={hospitalLat}
+              hospitalLng={hospitalLng}
+              canAssign={role === "HEAD_DOCTOR"}
+              freeBeds={rooms
+                .flatMap((room) => room.beds)
+                .filter((bed) => bed.status === "AVAILABLE" && isPersistedBed(bed))}
+              onAssign={(emergencyId, bed) => {
+                const hit = allCases.find((item) => item.id === emergencyId);
+                if (hit) occupy(bed, hit);
+              }}
+              onArrived={onArrived}
+            />
+          </FloorErrorBoundary>
         ) : null}
-        <FloorMap
-          rooms={visibleRooms}
-          selectedId={selectedBedId}
-          assignMode={assignMode}
-          rippleId={rippleId}
-          sweepId={sweepId}
-          mineBedIds={mineBedIds}
-          onSelect={onSelectBed}
-          onDropCase={onDropCase}
-        />
-        <PatientPanel
-          bed={selectedBed}
-          floorCase={selectedCase}
-          incoming={selectedIncoming}
-          role={role}
-          assignArmed={Boolean(selectedIncoming) && role === "HEAD_DOCTOR"}
-          canTreat={canTreat}
-          moveArmed={moveArmed}
-          onConfirmAssign={confirmAssign}
-          onClean={markClean}
-          onStatus={updateStatus}
-          onBedStatus={(status) => selectedBed && onBedStatus?.(selectedBed, status)}
-          onNote={(text) => selectedBed?.emergencyId && onNote?.(selectedBed.emergencyId, text)}
-          onClose={() => setSelectedBedId(null)}
-        />
+        <FloorErrorBoundary name="floor-map">
+          <FloorMap
+            rooms={visibleRooms}
+            selectedId={selectedBedId}
+            assignMode={assignMode}
+            rippleId={rippleId}
+            sweepId={sweepId}
+            mineBedIds={mineBedIds}
+            onSelect={onSelectBed}
+            onDropCase={onDropCase}
+            onDragEnd={() => setDragEmergencyId(null)}
+          />
+        </FloorErrorBoundary>
+        <FloorErrorBoundary name="side-panel">
+          <PatientPanel
+            bed={selectedBed}
+            floorCase={selectedCase}
+            incoming={selectedIncoming && !selectedBed ? selectedIncoming : selectedIncoming}
+            role={role}
+            assignArmed={Boolean(selectedIncoming) && role === "HEAD_DOCTOR"}
+            canTreat={canTreat}
+            moveArmed={moveArmed}
+            notice={notice}
+            onConfirmAssign={confirmAssign}
+            onClean={markClean}
+            onStatus={updateStatus}
+            onBedStatus={(status) => selectedBed && onBedStatus?.(selectedBed, status)}
+            onNote={(text) =>
+              (selectedEmergencyId || selectedBed?.emergencyId) &&
+              onNote?.(selectedEmergencyId ?? selectedBed!.emergencyId!, text)
+            }
+            onClose={() => {
+              setSelectedBedId(null);
+              setSelectedEmergencyId(null);
+              setIncomingId(null);
+              setNotice(null);
+            }}
+          />
+        </FloorErrorBoundary>
       </div>
     </div>
   );
@@ -407,7 +589,7 @@ export function toFloorCases(
     latitude?: number | null;
     longitude?: number | null;
     noBedAssigned?: boolean;
-    patient: { id?: string; fullName: string; age?: number; sex?: string };
+    patient?: { id?: string; fullName?: string | null; age?: number; sex?: string } | null;
     symptoms?: string[];
     vitals?: FloorCase["vitals"] | null;
   }>,
@@ -424,7 +606,7 @@ export function toFloorCases(
         ? Math.max(0, Math.round((new Date(row.eta).getTime() - Date.now()) / 60000))
         : null),
     ambulanceId: row.ambulanceId,
-            assignedDoctor: row.assignedDoctor,
+    assignedDoctor: row.assignedDoctor,
     assignedDoctorId: row.assignedDoctorId,
     zoneCode: row.zoneCode,
     bedNumber: row.bedNumber,

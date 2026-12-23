@@ -256,13 +256,15 @@
   animation: ls-fade var(--ls-motion-state) var(--ls-ease);
 }
 
-.ls-map--assign .ls-bed:not(.ls-bed--available) {
-  opacity: 0.28;
-  pointer-events: none;
+.ls-map--assign .ls-bed--available,
+.ls-map--assign .ls-bed--reserved,
+.ls-map--assign .ls-bed--target {
+  z-index: 2;
 }
 
-.ls-map--assign .ls-bed--available {
-  z-index: 2;
+.ls-map--assign .ls-bed--cleaning,
+.ls-map--assign .ls-bed--out_of_service {
+  opacity: 0.28;
 }
 
 .ls-bed--ripple::after {
@@ -830,3 +832,30 @@
 .ls-banner--INFO { background: #102033; border: 1px solid #3d9eff; }
 .ls-banner--WARNING { background: #3a2a08; border: 1px solid var(--ls-urgent); }
 .ls-banner--CRITICAL { background: #3a1014; border: 1px solid var(--ls-critical); }
+
+.ls-crash {
+  display: grid;
+  place-items: center;
+  gap: 0.5rem;
+  min-height: 8rem;
+  padding: 1rem;
+  border: 1px solid var(--ls-line);
+  border-radius: var(--ls-radius-sm);
+  background: var(--ls-bg-panel);
+  color: var(--ls-muted);
+  text-align: center;
+}
+
+.ls-crash p {
+  margin: 0;
+}
+
+.ls-crash button {
+  font: inherit;
+  color: inherit;
+  background: var(--ls-bg-raise);
+  border: 1px solid var(--ls-line);
+  border-radius: var(--ls-radius-sm);
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+}

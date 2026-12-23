@@ -3,6 +3,7 @@ import type { RfidVerifyResponse } from "@lifesos/contracts";
 import { WS_EVENTS } from "@lifesos/contracts";
 import {
   AnnouncementBanners,
+  FloorErrorBoundary,
   LiveErFloor,
   LiveMap,
   floorRoleOf,
@@ -39,7 +40,7 @@ interface Overview {
     bedStatus?: string | null;
     etaMinutes?: number | null;
     noBedAssigned?: boolean;
-    patient: { fullName: string; age?: number; sex?: string };
+    patient?: { fullName?: string | null; age?: number; sex?: string } | null;
     vitals?: {
       heartRateBpm: number;
       systolicMmhg: number;
@@ -331,29 +332,33 @@ function CommandFloor({
 
   return (
     <div className="command">
-      <LiveMap
-        ambulances={ambulances}
-        hospitalLat={hospitalLat}
-        hospitalLng={hospitalLng}
-      />
+      <FloorErrorBoundary name="command-map">
+        <LiveMap
+          ambulances={ambulances}
+          hospitalLat={hospitalLat}
+          hospitalLng={hospitalLng}
+        />
+      </FloorErrorBoundary>
       <div className="command__panels">
         <FleetPanel ambulances={overview?.ambulances ?? []} token={token} onRefresh={onRefresh} />
         <BroadcastPanel token={token} onRefresh={onRefresh} />
         <DemoPanel token={token} onRefresh={onRefresh} />
       </div>
-      <LiveErFloor
-        rooms={rooms}
-        incoming={incoming}
-        cases={cases}
-        role={role}
-        showIncoming
-        onBedStatus={(bed) => {
-          void fetch(`${API}/api/admin/beds/${bed.id}`, {
-            method: "PATCH",
-            headers: { Authorization: `Bearer ${token}` },
-          }).then(onRefresh);
-        }}
-      />
+      <FloorErrorBoundary name="command-floor">
+        <LiveErFloor
+          rooms={rooms}
+          incoming={incoming}
+          cases={cases}
+          role={role}
+          showIncoming
+          onBedStatus={(bed) => {
+            void fetch(`${API}/api/admin/beds/${bed.id}`, {
+              method: "PATCH",
+              headers: { Authorization: `Bearer ${token}` },
+            }).then(onRefresh);
+          }}
+        />
+      </FloorErrorBoundary>
     </div>
   );
 }
