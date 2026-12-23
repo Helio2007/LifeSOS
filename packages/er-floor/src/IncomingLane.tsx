@@ -25,13 +25,12 @@ export function IncomingLane({
   selectedId,
   onSelect,
   ambulances = [],
-  freeBeds = [],
   canAssign = false,
-  onAssign,
   onArrived,
   canIntake = false,
   onIntake,
   onIntakeEdit,
+  onDragCase,
 }: {
   cases: FloorCase[];
   selectedId: string | null;
@@ -46,6 +45,7 @@ export function IncomingLane({
   canIntake?: boolean;
   onIntake?: (payload: IntakePayload) => void | Promise<void>;
   onIntakeEdit?: (emergencyId: string, payload: IntakePayload) => void | Promise<void>;
+  onDragCase?: (emergencyId: string, x: number, y: number) => void;
 }) {
   const sorted = [...cases].sort((a, b) => {
     const byPri = rank(String(a.priority)) - rank(String(b.priority));
@@ -68,7 +68,7 @@ export function IncomingLane({
         />
       ) : null}
       {sorted.length === 0 ? (
-        <p className="ls-empty">No inbound ambulances</p>
+        <p className="ls-empty">No incoming patients</p>
       ) : (
         sorted.map((item) => {
           const tone = priorityTone(item.priority);
@@ -82,10 +82,16 @@ export function IncomingLane({
                 draggable={canAssign}
                 className="ls-card__hit"
                 onClick={() => onSelect(item)}
+                onPointerDown={(event) => {
+                  if (!canAssign) return;
+                  onSelect(item);
+                  onDragCase?.(item.id, event.clientX, event.clientY);
+                }}
                 onDragStart={(event) => {
                   event.dataTransfer.setData("text/lifesos-case", item.id);
                   event.dataTransfer.effectAllowed = "move";
                   onSelect(item);
+                  onDragCase?.(item.id, event.clientX, event.clientY);
                 }}
               >
                 <strong>{patientNameOf(item) || item.caseNumber || "Incoming patient"}</strong>
@@ -99,28 +105,6 @@ export function IncomingLane({
                 <em>{etaLabel(item)}</em>
                 {item.noBedAssigned ? <em className="ls-warn">No bed assigned</em> : null}
               </button>
-              {canAssign && freeBeds.length > 0 ? (
-                <label className="ls-incoming__assign">
-                  Assign
-                  <select
-                    defaultValue=""
-                    onChange={(event) => {
-                      const bed = freeBeds.find((row) => row.id === event.target.value);
-                      if (bed) onAssign?.(item.id, bed);
-                      event.target.value = "";
-                    }}
-                  >
-                    <option value="" disabled>
-                      Free bed…
-                    </option>
-                    {freeBeds.map((bed) => (
-                      <option key={bed.id} value={bed.id}>
-                        {bed.bedNumber} · {bed.roomCode}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
               {canAssign && onArrived ? (
                 <button type="button" className="ls-incoming__arrive" onClick={() => onArrived(item.id)}>
                   Arrived

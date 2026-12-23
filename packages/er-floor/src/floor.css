@@ -426,6 +426,28 @@
   z-index: 2;
 }
 
+.ls-map--assign .ls-bed--available .ls-bed__glow,
+.ls-map--assign .ls-bed--target .ls-bed__glow {
+  opacity: 1;
+  animation: ls-target-pulse 1.1s ease-in-out infinite;
+}
+
+.ls-map--assign .ls-bed--available .ls-bed__halo,
+.ls-map--assign .ls-bed--target .ls-bed__halo {
+  stroke: var(--ls-available);
+  stroke-width: 3.2;
+}
+
+@keyframes ls-target-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .ls-map--assign .ls-bed--cleaning,
 .ls-map--assign .ls-bed--out_of_service {
   opacity: 0.28;

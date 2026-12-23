@@ -15,6 +15,7 @@ export function BedSeat({
   onDropCase,
   onHover,
   onDragEnd,
+  onDragOccupied,
 }: {
   bed: FloorBed;
   selected: boolean;
@@ -26,6 +27,7 @@ export function BedSeat({
   onDropCase: (bed: FloorBed) => void;
   onHover: (bed: FloorBed | null) => void;
   onDragEnd?: () => void;
+  onDragOccupied?: (bed: FloorBed, x: number, y: number) => void;
 }) {
   const tone = priorityTone(bed.priority);
   const status = String(bed.status);
@@ -63,6 +65,9 @@ export function BedSeat({
       aria-label={label}
       aria-pressed={selected}
       aria-disabled={disabled}
+      data-lifesos-bed={bed.id}
+      data-bed-status={status}
+      style={{ cursor: status === "OCCUPIED" || status === "RESERVED" ? "grab" : undefined }}
       {...({ draggable: status === "OCCUPIED" || status === "RESERVED" } as object)}
       onMouseEnter={() => onHover(bed)}
       onMouseLeave={() => onHover(null)}
@@ -78,10 +83,16 @@ export function BedSeat({
           onSelect(bed);
         }
       }}
+      onPointerDown={(event) => {
+        if ((status === "OCCUPIED" || status === "RESERVED") && bed.emergencyId) {
+          onDragOccupied?.(bed, event.clientX, event.clientY);
+        }
+      }}
       onDragStart={(event) => {
         if ((status === "OCCUPIED" || status === "RESERVED") && bed.emergencyId) {
           event.dataTransfer.setData("text/lifesos-case", bed.emergencyId);
           event.dataTransfer.effectAllowed = "move";
+          onDragOccupied?.(bed, event.clientX, event.clientY);
         }
       }}
       onDragEnd={() => onDragEnd?.()}

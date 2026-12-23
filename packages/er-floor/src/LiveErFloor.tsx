@@ -58,6 +58,8 @@ export function LiveErFloor({
   const [internalEmergencyId, setInternalEmergencyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dragEmergencyId, setDragEmergencyId] = useState<string | null>(null);
+  const dragOrigin = useRef<{ x: number; y: number } | null>(null);
+  const dropRef = useRef<(bed: FloorBed) => void>(() => undefined);
   const filter = roomFilter ?? internalFilter;
   const selectedBedId = selectedBedIdProp !== undefined ? selectedBedIdProp : internalBedId;
   const selectedEmergencyId =
@@ -371,6 +373,47 @@ export function LiveErFloor({
     [assignOk, dragEmergencyId, occupy, requestMove, selectedBedId, selectedEmergencyId, selectedIncoming],
   );
 
+  dropRef.current = onDropCase;
+
+  const beginDrag = useCallback(
+    (emergencyId: string, x: number, y: number) => {
+      if (!assignOk) return;
+      dragOrigin.current = { x, y };
+      setDragEmergencyId(emergencyId);
+      setNotice(null);
+    },
+    [assignOk],
+  );
+
+  useEffect(() => {
+    if (!dragEmergencyId || !assignOk) return;
+    const onUp = (event: PointerEvent) => {
+      const origin = dragOrigin.current;
+      const moved =
+        origin != null && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 8;
+      dragOrigin.current = null;
+      if (!moved) {
+        setDragEmergencyId(null);
+        return;
+      }
+      const node = document.elementFromPoint(event.clientX, event.clientY);
+      const host = node instanceof Element ? node.closest("[data-lifesos-bed]") : null;
+      const bedId = host?.getAttribute("data-lifesos-bed");
+      const status = host?.getAttribute("data-bed-status");
+      if (bedId && status === "AVAILABLE") {
+        const bed = roomsRef.current.flatMap((room) => room.beds).find((row) => row.id === bedId);
+        if (bed) {
+          dropRef.current(bed);
+          return;
+        }
+      }
+      setDragEmergencyId(null);
+      setNotice("Could not assign — drop on a glowing available bed");
+    };
+    window.addEventListener("pointerup", onUp);
+    return () => window.removeEventListener("pointerup", onUp);
+  }, [assignOk, dragEmergencyId]);
+
   const confirmAssign = useCallback(() => {
     if (
       !assignOk ||
@@ -429,7 +472,7 @@ export function LiveErFloor({
     assignOk &&
     Boolean(selectedEmergencyId) &&
     (selectedBed?.status === "OCCUPIED" || selectedBed?.status === "RESERVED");
-  const assignMode = assignOk && (Boolean(selectedIncoming) || moveArmed);
+  const assignMode = assignOk && (Boolean(selectedIncoming) || moveArmed || Boolean(dragEmergencyId));
   const canTreat =
     (role === "DOCTOR" || role === "HEAD_DOCTOR") &&
     Boolean(selectedBed) &&
@@ -515,17 +558,11 @@ export function LiveErFloor({
               }}
               ambulances={ambulances}
               canAssign={assignOk}
-              freeBeds={rooms
-                .flatMap((room) => room.beds)
-                .filter((bed) => bed.status === "AVAILABLE" && isPersistedBed(bed))}
-              onAssign={(emergencyId, bed) => {
-                const hit = allCases.find((item) => item.id === emergencyId);
-                if (hit) occupy(bed, hit);
-              }}
               onArrived={onArrived}
               canIntake={canIntake ?? (assignOk || role === "DOCTOR")}
               onIntake={onIntake}
               onIntakeEdit={onIntakeEdit}
+              onDragCase={beginDrag}
             />
           </FloorErrorBoundary>
         ) : null}
@@ -540,6 +577,9 @@ export function LiveErFloor({
             onSelect={onSelectBed}
             onDropCase={onDropCase}
             onDragEnd={() => setDragEmergencyId(null)}
+            onDragOccupied={(bed, x, y) => {
+              if (bed.emergencyId) beginDrag(bed.emergencyId, x, y);
+            }}
           />
         </FloorErrorBoundary>
         {selectedBed || selectedIncoming ? (
