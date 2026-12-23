@@ -64,6 +64,22 @@ const ROOMS = [
   },
 ];
 
+export function lockedFloorSpec() {
+  return {
+    viewBox: { w: FLOOR_W, h: FLOOR_H },
+    rooms: ROOMS.map((room) => ({
+      code: room.code,
+      beds: room.slots.length,
+      x: room.x,
+      y: room.y,
+      w: room.w,
+      h: room.h,
+    })),
+    bedCount: ROOMS.reduce((n, room) => n + room.slots.length, 0),
+    codes: ROOMS.map((room) => room.code),
+  };
+}
+
 export function isPersistedBed(bed: { id: string }): boolean {
   return Boolean(bed.id) && !bed.id.startsWith("layout:");
 }

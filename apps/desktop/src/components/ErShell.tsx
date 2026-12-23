@@ -155,7 +155,9 @@ export function ErShell() {
           ) : null}
           {view === "map" ? (
             <FloorErrorBoundary name="live-map">
-              <LiveMap ambulances={ambulances} hospitalLat={hospitalLat} hospitalLng={hospitalLng} />
+              <div className="ls-view">
+                <LiveMap ambulances={ambulances} hospitalLat={hospitalLat} hospitalLng={hospitalLng} />
+              </div>
             </FloorErrorBoundary>
           ) : null}
           {view === "directory" ? (

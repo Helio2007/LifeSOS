@@ -47,6 +47,8 @@ h3 {
 
 .dash {
   height: 100vh;
+  min-height: 100vh;
+  min-width: 1200px;
   overflow: hidden;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -63,11 +65,17 @@ h3 {
 }
 
 .dash--app .ls-nav {
+  grid-column: 1;
   grid-row: 2;
 }
 
 .dash--app .dash__main {
+  grid-column: 2;
   grid-row: 2;
+  min-width: 0;
+  min-height: 100%;
+  height: 0;
+  align-self: stretch;
 }
 
 .command--floor,
@@ -76,8 +84,16 @@ h3 {
   height: 100%;
 }
 
+.command--floor {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  padding: 0;
+  gap: 0;
+}
+
 .command--map {
   grid-template-rows: minmax(0, 1fr) auto;
+  padding: 0.75rem 1rem 1rem;
 }
 
 .flash {
@@ -102,7 +118,14 @@ h3 {
   min-width: 0;
   overflow: hidden;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.dash__main > * {
+  grid-column: 1;
+  grid-row: 1;
+  min-height: 0;
+  min-width: 0;
 }
 
 .command {
@@ -110,13 +133,13 @@ h3 {
   min-width: 0;
   overflow: hidden;
   display: grid;
-  grid-template-rows: minmax(280px, 32vh) auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 0.75rem;
-  padding: 0.75rem 1.2rem 1.4rem;
+  padding: 0;
 }
 
 .command__map {
-  min-height: 280px;
+  min-height: 0;
   min-width: 0;
   height: 100%;
   overflow: hidden;
@@ -164,8 +187,12 @@ h3 {
   flex: 1 1 12rem;
 }
 
-.dash .ls-floor {
+.dash .ls-floor,
+.dash .ls-dir,
+.dash .ls-chat,
+.dash .ls-view {
   min-height: 0;
+  height: 100%;
 }
 
 .gate__card {
@@ -292,6 +319,12 @@ h3 {
   display: flex;
   align-items: center;
   gap: 0.6rem;
+}
+
+.clock {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.05rem;
+  color: var(--ls-muted);
 }
 
 .avatar {

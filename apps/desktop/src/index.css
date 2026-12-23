@@ -259,6 +259,8 @@ button:focus-visible {
 
 .shell {
   height: 100vh;
+  min-height: 100vh;
+  min-width: 1200px;
   overflow: hidden;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -279,28 +281,41 @@ button:focus-visible {
 }
 
 .shell--app .ls-nav {
+  grid-column: 1;
   grid-row: 2;
 }
 
 .shell__stage {
+  grid-column: 2;
   grid-row: 2;
-  min-height: 0;
   min-width: 0;
+  min-height: 100%;
+  height: 0;
   overflow: hidden;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  align-self: stretch;
 }
 
-.shell__stage > :last-child {
+.shell__stage > * {
+  grid-column: 1;
+  grid-row: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.shell--floor .ls-floor,
+.shell .ls-dir,
+.shell .ls-chat {
   min-height: 0;
   min-width: 0;
   height: 100%;
 }
 
-.shell--floor .ls-floor {
+.shell .ls-view {
   min-height: 0;
   min-width: 0;
-  height: 100%;
+  height: auto;
 }
 
 .shell--doctor {
@@ -927,7 +942,6 @@ main {
 }
 
 @media (max-width: 980px) {
-  .workspace,
   .case__grid,
   .vitals {
     grid-template-columns: 1fr;
