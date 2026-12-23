@@ -14,7 +14,7 @@ import type {
   RfidVerifyResponse,
 } from "@lifesos/contracts";
 import { WS_EVENTS, isErCasePayload } from "@lifesos/contracts";
-import type { AnnouncementBanner } from "@lifesos/er-floor";
+import type { AnnouncementBanner, DirectoryStaff, TeamMessage } from "@lifesos/er-floor";
 import { toAmbulanceMarkers, type AmbulanceMarker } from "@lifesos/er-floor";
 import { api, USE_MOCK } from "../api/client";
 import { API_BASE } from "../api/http";
@@ -82,6 +82,9 @@ interface ErContextValue {
   setRoomStatus: (code: string, status: string) => Promise<void>;
   createIntake: (payload: unknown) => Promise<void>;
   editIntake: (id: string, payload: unknown) => Promise<void>;
+  directoryStaff: DirectoryStaff[];
+  chatMessages: TeamMessage[];
+  sendChat: (body: string, target: string) => Promise<void>;
 }
 
 const ErContext = createContext<ErContextValue | null>(null);
@@ -224,6 +227,8 @@ export function ErProvider({ children }: { children: ReactNode }) {
   const [announcements, setAnnouncements] = useState<AnnouncementBanner[]>([]);
   const [reconnecting, setReconnecting] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
+  const [directoryStaff, setDirectoryStaff] = useState<DirectoryStaff[]>([]);
+  const [chatMessages, setChatMessages] = useState<TeamMessage[]>([]);
 
   const upsert = useCallback((incoming: Emergency) => {
     setEmergencies((prev) => {
@@ -250,10 +255,12 @@ export function ErProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadDesk = useCallback(async (token: string) => {
-    const [cases, roomRows, fleet] = await Promise.all([
+    const [cases, roomRows, fleet, directory, chat] = await Promise.all([
       api.listEmergencies(token),
       api.listRooms(token).catch(() => [] as ErRoomView[]),
       api.listAmbulances(token).catch(() => [] as Record<string, unknown>[]),
+      api.directory(token).catch(() => ({ staff: [] as Array<Record<string, unknown>>, patients: [] })),
+      api.listChat(token).catch(() => [] as Array<Record<string, unknown>>),
     ]);
     setEmergencies(cases);
     setRooms(roomRows);
@@ -261,6 +268,26 @@ export function ErProvider({ children }: { children: ReactNode }) {
     if (rows[0]?.hospitalLat != null) setHospitalLat(Number(rows[0].hospitalLat));
     if (rows[0]?.hospitalLng != null) setHospitalLng(Number(rows[0].hospitalLng));
     setAmbulances(toAmbulanceMarkers(rows as Parameters<typeof toAmbulanceMarkers>[0]));
+    setDirectoryStaff(
+      (directory.staff ?? []).map((row) => ({
+        id: String(row.id),
+        name: String(row.name ?? ""),
+        role: String(row.role ?? ""),
+        status: row.status != null ? String(row.status) : undefined,
+        rfidUid: row.rfidUid != null ? String(row.rfidUid) : null,
+        rooms: row.rooms != null ? String(row.rooms) : null,
+      })),
+    );
+    setChatMessages(
+      chat.map((row) => ({
+        id: String(row.id),
+        body: String(row.body ?? ""),
+        target: row.target != null ? String(row.target) : undefined,
+        author: row.author != null ? String(row.author) : undefined,
+        authorRole: row.authorRole != null ? String(row.authorRole) : undefined,
+        createdAt: row.createdAt != null ? String(row.createdAt) : undefined,
+      })),
+    );
   }, []);
 
   useEffect(() => {
@@ -280,9 +307,10 @@ export function ErProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!staff?.token || USE_MOCK) return;
     const isHead = (staff.displayRole ?? "").toLowerCase().includes("head");
-    const destinations = isHead
+    const rooms = isHead
       ? ["/topic/er"]
       : (staff.myRooms ?? (staff.zoneCode ? [staff.zoneCode] : [])).map((code) => `/topic/er/${code}`);
+    const destinations = [...rooms, "/topic/chat"];
     if (destinations.length === 0) return;
     return connectStomp({
       httpBase: API_BASE,
@@ -313,6 +341,19 @@ export function ErProvider({ children }: { children: ReactNode }) {
           setToast(String(payload.message ?? "Incoming patient") + (eta ? ` · ${eta}` : ""));
           playAlertSound();
           void loadDesk(staff.token);
+          return;
+        }
+        if (type === WS_EVENTS.CHAT_MESSAGE) {
+          const incoming: TeamMessage = {
+            id: String(payload.id ?? crypto.randomUUID()),
+            body: String(payload.body ?? ""),
+            target: payload.target != null ? String(payload.target) : undefined,
+            author: payload.author != null ? String(payload.author) : undefined,
+            authorRole: payload.authorRole != null ? String(payload.authorRole) : undefined,
+          };
+          setChatMessages((prev) =>
+            prev.some((row) => row.id === incoming.id) ? prev : [...prev, incoming],
+          );
           return;
         }
         if (type === WS_EVENTS.ANNOUNCEMENT) {
@@ -635,6 +676,25 @@ export function ErProvider({ children }: { children: ReactNode }) {
     [loadDesk, requireStaff],
   );
 
+  const sendChat = useCallback(
+    async (body: string, target: string) => {
+      const actor = requireStaff();
+      if (!actor.token) return;
+      const row = await api.postChat(actor.token, body, target);
+      const incoming: TeamMessage = {
+        id: String(row.id ?? crypto.randomUUID()),
+        body: String(row.body ?? body),
+        target: row.target != null ? String(row.target) : target,
+        author: row.author != null ? String(row.author) : actor.name,
+        authorRole: row.authorRole != null ? String(row.authorRole) : undefined,
+      };
+      setChatMessages((prev) =>
+        prev.some((item) => item.id === incoming.id) ? prev : [...prev, incoming],
+      );
+    },
+    [requireStaff],
+  );
+
   const createIntake = useCallback(
     async (payload: unknown) => {
       const actor = requireStaff();
@@ -707,6 +767,9 @@ export function ErProvider({ children }: { children: ReactNode }) {
       setRoomStatus,
       createIntake,
       editIntake,
+      directoryStaff,
+      chatMessages,
+      sendChat,
     }),
     [
       staff,
@@ -750,6 +813,9 @@ export function ErProvider({ children }: { children: ReactNode }) {
       setRoomStatus,
       createIntake,
       editIntake,
+      directoryStaff,
+      chatMessages,
+      sendChat,
     ],
   );
 

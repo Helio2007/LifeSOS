@@ -29,6 +29,7 @@ public class ErController {
 	private final RfidService rfid;
 	private final AmbulanceGpsService gps;
 	private final TriageService triage;
+	private final ChatService chat;
 
 	public ErController(
 			ErQueryService er,
@@ -36,13 +37,15 @@ public class ErController {
 			ErAccess access,
 			RfidService rfid,
 			AmbulanceGpsService gps,
-			TriageService triage) {
+			TriageService triage,
+			ChatService chat) {
 		this.er = er;
 		this.commands = commands;
 		this.access = access;
 		this.rfid = rfid;
 		this.gps = gps;
 		this.triage = triage;
+		this.chat = chat;
 	}
 
 	@GetMapping("/me")
@@ -102,6 +105,21 @@ public class ErController {
 	@GetMapping("/ambulances")
 	public List<Map<String, Object>> ambulances() {
 		return gps.fleet();
+	}
+
+	@GetMapping("/directory")
+	public Map<String, Object> directory() {
+		return er.directory();
+	}
+
+	@GetMapping("/chat")
+	public List<Map<String, Object>> chat() {
+		return chat.list();
+	}
+
+	@PostMapping("/chat")
+	public Map<String, Object> postChat(@RequestBody ChatRequest body, Authentication authentication) {
+		return chat.post(principal(authentication), body);
 	}
 
 	@PostMapping("/intake")

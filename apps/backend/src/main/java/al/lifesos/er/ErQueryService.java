@@ -323,6 +323,32 @@ public class ErQueryService {
 				emergencyId);
 	}
 
+	public Map<String, Object> directory() {
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("staff", jdbc.queryForList(
+				"""
+						SELECT u.id,
+						       u.first_name || ' ' || u.last_name AS name,
+						       u.role, u.status,
+						       r.uid AS "rfidUid",
+						       (SELECT string_agg(z.code, ', ' ORDER BY z.code)
+						          FROM zone_staff zs
+						          JOIN hospital_zones z ON z.id = zs.zone_id
+						         WHERE zs.user_id = u.id) AS rooms
+						FROM users u
+						LEFT JOIN rfid_cards r ON r.user_id = u.id AND r.status = 'ACTIVE'
+						WHERE u.status = 'ACTIVE'
+						ORDER BY CASE u.role
+						  WHEN 'HEAD_DOCTOR' THEN 0
+						  WHEN 'DOCTOR' THEN 1
+						  WHEN 'PARAMEDIC' THEN 2
+						  ELSE 3 END, u.last_name
+						"""));
+		body.put("patients", mapCases(jdbc.queryForList(
+				caseSql() + " AND e.status <> 'COMPLETED' ORDER BY e.created_at DESC")));
+		return body;
+	}
+
 	public Map<String, Object> adminOverview() {
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("rooms", rooms());

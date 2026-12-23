@@ -129,10 +129,13 @@ public class ErAccess {
 			}
 			throw ApiException.forbidden("This case is not in your rooms");
 		}
-		if (isHead(principal)) {
+		if (isHead(principal) || (principal != null && "ADMIN".equals(principal.role()))) {
 			return;
 		}
 		String zone = zoneCodeOfEmergency(emergencyId);
+		if (zone == null && isDoctor(principal)) {
+			return;
+		}
 		if (zone == null || !canReadZone(principal, zone)) {
 			throw ApiException.forbidden("This case is not in your rooms");
 		}

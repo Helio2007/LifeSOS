@@ -76,4 +76,7 @@ export const api = {
   arrive: httpApi.arrive,
   intake: httpApi.intake,
   patchIntake: httpApi.patchIntake,
+  directory: httpApi.directory,
+  listChat: httpApi.listChat,
+  postChat: httpApi.postChat,
 };

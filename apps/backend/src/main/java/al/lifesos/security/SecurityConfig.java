@@ -43,6 +43,10 @@ public class SecurityConfig {
 						.hasAnyRole("HEAD_DOCTOR", "DOCTOR", "ADMIN")
 						.requestMatchers(HttpMethod.PATCH, "/api/er/intake/*")
 						.hasAnyRole("HEAD_DOCTOR", "DOCTOR", "ADMIN")
+						.requestMatchers("/api/er/directory", "/api/er/chat")
+						.hasAnyRole("HEAD_DOCTOR", "DOCTOR", "ADMIN")
+						.requestMatchers(HttpMethod.POST, "/api/er/emergencies/*/notes")
+						.hasAnyRole("HEAD_DOCTOR", "DOCTOR", "ADMIN")
 						.requestMatchers(HttpMethod.POST, "/api/er/moves", "/api/er/reserves",
 								"/api/er/emergencies/*/arrived")
 						.hasAnyRole("HEAD_DOCTOR", "ADMIN")

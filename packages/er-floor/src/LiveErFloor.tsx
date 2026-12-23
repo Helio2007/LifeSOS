@@ -514,8 +514,6 @@ export function LiveErFloor({
                 setNotice(null);
               }}
               ambulances={ambulances}
-              hospitalLat={hospitalLat}
-              hospitalLng={hospitalLng}
               canAssign={assignOk}
               freeBeds={rooms
                 .flatMap((room) => room.beds)
@@ -544,6 +542,7 @@ export function LiveErFloor({
             onDragEnd={() => setDragEmergencyId(null)}
           />
         </FloorErrorBoundary>
+        {selectedBed || selectedIncoming ? (
         <FloorErrorBoundary name="side-panel">
           <PatientPanel
             bed={selectedBed}
@@ -570,6 +569,7 @@ export function LiveErFloor({
             }}
           />
         </FloorErrorBoundary>
+        ) : null}
       </div>
     </div>
   );
@@ -614,6 +614,7 @@ export function toFloorCases(
     patient?: { id?: string; fullName?: string | null; age?: number; sex?: string } | null;
     symptoms?: string[];
     vitals?: FloorCase["vitals"] | null;
+    notes?: FloorCase["notes"];
   }>,
 ): FloorCase[] {
   return rows.map((row) => ({
@@ -640,5 +641,6 @@ export function toFloorCases(
     patient: row.patient,
     symptoms: row.symptoms,
     vitals: row.vitals,
+    notes: row.notes,
   }));
 }

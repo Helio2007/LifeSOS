@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AnnouncementBanners,
-  DoctorPanel,
+  AppNav,
+  ChatNotesPanel,
+  DirectoryPanel,
   FloorErrorBoundary,
-  IncomingLane,
   LiveErFloor,
-  enrichDoctor,
+  LiveMap,
   floorRoleOf,
   myPatientsOf,
   toFloorCases,
   toFloorRooms,
+  type AppView,
 } from "@lifesos/er-floor";
 import { USE_MOCK } from "../api/client";
 import { useEr } from "../state/ErSession";
@@ -25,7 +27,6 @@ export function ErShell() {
     addNote,
     movePatient,
     setBedStatus,
-    loggedInAt,
     selectedBedId,
     selectBed,
     selectedEmergencyId,
@@ -42,8 +43,12 @@ export function ErShell() {
     markArrived,
     createIntake,
     editIntake,
+    directoryStaff,
+    chatMessages,
+    sendChat,
   } = useEr();
   const [clock, setClock] = useState(() => new Date());
+  const [view, setView] = useState<AppView>("floor");
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 1000);
@@ -61,29 +66,15 @@ export function ErShell() {
     [floorCases],
   );
   const role = staff ? floorRoleOf(staff) : "DOCTOR";
-  const isHead = role === "HEAD_DOCTOR";
-  const doctor = staff && staff.role !== "ADMIN" ? enrichDoctor(staff) : null;
-  const myPatients = useMemo(
-    () => (doctor ? myPatientsOf(floorCases, doctor) : []),
-    [doctor, floorCases],
-  );
-  const mineBedIds = useMemo(
-    () => myPatients.map((item) => item.bedNumber).filter((value): value is string => Boolean(value)),
-    [myPatients],
-  );
-  const selectedCaseId =
-    selectedEmergencyId ??
-    floorCases.find(
-      (item) =>
-        item.bedNumber &&
-        floorRooms.some((room) =>
-          room.beds.some((bed) => bed.id === selectedBedId && bed.bedNumber === item.bedNumber),
-        ),
-    )?.id ??
-    null;
+  const mineBedIds = useMemo(() => {
+    if (!staff || staff.role === "ADMIN") return [];
+    return myPatientsOf(floorCases, staff)
+      .map((item) => item.bedNumber)
+      .filter((value): value is string => Boolean(value));
+  }, [floorCases, staff]);
 
   return (
-    <div className={doctor ? "shell shell--floor shell--doctor" : "shell shell--floor"}>
+    <div className="shell shell--app">
       <header className="topbar">
         <div>
           <p className="eyebrow">LifeSOS</p>
@@ -112,77 +103,81 @@ export function ErShell() {
         </div>
       </header>
 
-      {doctor ? (
-        <div className="ls-doc-rail">
-          <DoctorPanel
-            doctor={doctor}
-            loggedInAt={loggedInAt ?? new Date().toISOString()}
-            patients={myPatients}
-            selectedCaseId={selectedCaseId}
-            onSelectPatient={(item) => {
-              selectEmergency(item.id);
-              const bed = rooms
-                .flatMap((room) => room.beds)
-                .find((row) => row.bedNumber && row.bedNumber === item.bedNumber);
-              selectBed(bed?.id ?? null);
-              if (roomFilter !== "ALL" && item.zoneCode && roomFilter !== item.zoneCode) {
-                setRoomFilter(item.zoneCode);
-              }
-            }}
-          />
-          {!isHead ? (
-            <IncomingLane
-              cases={incoming}
-              selectedId={selectedEmergencyId}
-              onSelect={(item) => selectEmergency(item.id)}
-              canIntake
-              onIntake={(payload) => createIntake(payload)}
-              onIntakeEdit={(id, payload) => editIntake(id, payload)}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      <AppNav
+        view={view}
+        onView={(next) => {
+          setView(next);
+        }}
+      />
 
       {staff ? (
-        <div className="shell__main">
-        <AnnouncementBanners items={announcements} onAck={ackAnnouncement} />
-        <FloorErrorBoundary name="er-floor">
-        <LiveErFloor
-          rooms={floorRooms}
-          incoming={incoming}
-          cases={floorCases}
-          role={role}
-          zoneCode={staff.zoneCode}
-          selectedBedId={selectedBedId}
-          onSelectBedId={selectBed}
-          selectedEmergencyId={selectedEmergencyId}
-          onSelectEmergencyId={selectEmergency}
-          roomFilter={roomFilter}
-          onRoomFilter={setRoomFilter}
-          mineBedIds={mineBedIds}
-          showIncoming={isHead}
-          ambulances={ambulances}
-          hospitalLat={hospitalLat}
-          hospitalLng={hospitalLng}
-          toast={toast}
-          reconnecting={reconnecting}
-          onArrived={(emergencyId) => {
-            void markArrived(emergencyId);
-          }}
-          onStatus={(emergencyId, status) => {
-            void updateStatus(status, emergencyId);
-          }}
-          onMove={(emergencyId, bed) => movePatient(emergencyId, bed.id)}
-          onBedStatus={(bed, status) => {
-            void setBedStatus(bed.id, status);
-          }}
-          onNote={(emergencyId, text) => {
-            void addNote(text, emergencyId);
-          }}
-          onIntake={(payload) => createIntake(payload)}
-          onIntakeEdit={(id, payload) => editIntake(id, payload)}
-        />
-        </FloorErrorBoundary>
+        <div className="shell__stage">
+          <AnnouncementBanners items={announcements} onAck={ackAnnouncement} />
+          {view === "floor" ? (
+            <FloorErrorBoundary name="er-floor">
+              <LiveErFloor
+                rooms={floorRooms}
+                incoming={incoming}
+                cases={floorCases}
+                role={role}
+                zoneCode={staff.zoneCode}
+                selectedBedId={selectedBedId}
+                onSelectBedId={selectBed}
+                selectedEmergencyId={selectedEmergencyId}
+                onSelectEmergencyId={selectEmergency}
+                roomFilter={roomFilter}
+                onRoomFilter={setRoomFilter}
+                mineBedIds={mineBedIds}
+                showIncoming
+                showLiveMap={false}
+                ambulances={ambulances}
+                hospitalLat={hospitalLat}
+                hospitalLng={hospitalLng}
+                toast={toast}
+                reconnecting={reconnecting}
+                onArrived={(emergencyId) => {
+                  void markArrived(emergencyId);
+                }}
+                onStatus={(emergencyId, status) => {
+                  void updateStatus(status, emergencyId);
+                }}
+                onMove={(emergencyId, bed) => movePatient(emergencyId, bed.id)}
+                onBedStatus={(bed, status) => {
+                  void setBedStatus(bed.id, status);
+                }}
+                onNote={(emergencyId, text) => {
+                  void addNote(text, emergencyId);
+                }}
+                onIntake={(payload) => createIntake(payload)}
+                onIntakeEdit={(id, payload) => editIntake(id, payload)}
+              />
+            </FloorErrorBoundary>
+          ) : null}
+          {view === "map" ? (
+            <FloorErrorBoundary name="live-map">
+              <LiveMap ambulances={ambulances} hospitalLat={hospitalLat} hospitalLng={hospitalLng} />
+            </FloorErrorBoundary>
+          ) : null}
+          {view === "directory" ? (
+            <DirectoryPanel
+              staff={directoryStaff}
+              patients={floorCases}
+              onSelectPatient={(item) => {
+                selectEmergency(item.id);
+                setView("floor");
+              }}
+            />
+          ) : null}
+          {view === "chat" ? (
+            <ChatNotesPanel
+              cases={floorCases}
+              selectedId={selectedEmergencyId}
+              onSelect={selectEmergency}
+              messages={chatMessages}
+              onSendChat={sendChat}
+              onAddNote={(id, text) => addNote(text, id)}
+            />
+          ) : null}
         </div>
       ) : null}
     </div>
