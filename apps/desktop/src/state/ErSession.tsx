@@ -80,6 +80,8 @@ interface ErContextValue {
   movePatient: (emergencyId: string, toBedId: string) => Promise<void>;
   setBedStatus: (bedId: string, status: string) => Promise<void>;
   setRoomStatus: (code: string, status: string) => Promise<void>;
+  createIntake: (payload: unknown) => Promise<void>;
+  editIntake: (id: string, payload: unknown) => Promise<void>;
 }
 
 const ErContext = createContext<ErContextValue | null>(null);
@@ -633,6 +635,28 @@ export function ErProvider({ children }: { children: ReactNode }) {
     [loadDesk, requireStaff],
   );
 
+  const createIntake = useCallback(
+    async (payload: unknown) => {
+      const actor = requireStaff();
+      if (!actor.token) return;
+      const updated = await api.intake(actor.token, payload);
+      upsert(updated);
+      await loadDesk(actor.token);
+    },
+    [loadDesk, requireStaff, upsert],
+  );
+
+  const editIntake = useCallback(
+    async (id: string, payload: unknown) => {
+      const actor = requireStaff();
+      if (!actor.token) return;
+      const updated = await api.patchIntake(actor.token, id, payload);
+      upsert(updated);
+      await loadDesk(actor.token);
+    },
+    [loadDesk, requireStaff, upsert],
+  );
+
   const selected = useMemo(
     () => emergencies.find((item) => item.id === selectedId) ?? null,
     [emergencies, selectedId],
@@ -681,6 +705,8 @@ export function ErProvider({ children }: { children: ReactNode }) {
       movePatient,
       setBedStatus,
       setRoomStatus,
+      createIntake,
+      editIntake,
     }),
     [
       staff,
@@ -722,6 +748,8 @@ export function ErProvider({ children }: { children: ReactNode }) {
       movePatient,
       setBedStatus,
       setRoomStatus,
+      createIntake,
+      editIntake,
     ],
   );
 

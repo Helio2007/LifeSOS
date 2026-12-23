@@ -40,6 +40,8 @@ export function ErShell() {
     reconnecting,
     toast,
     markArrived,
+    createIntake,
+    editIntake,
   } = useEr();
   const [clock, setClock] = useState(() => new Date());
 
@@ -128,7 +130,16 @@ export function ErShell() {
               }
             }}
           />
-          {!isHead ? <IncomingLane cases={incoming} selectedId={null} onSelect={() => undefined} /> : null}
+          {!isHead ? (
+            <IncomingLane
+              cases={incoming}
+              selectedId={selectedEmergencyId}
+              onSelect={(item) => selectEmergency(item.id)}
+              canIntake
+              onIntake={(payload) => createIntake(payload)}
+              onIntakeEdit={(id, payload) => editIntake(id, payload)}
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -168,6 +179,8 @@ export function ErShell() {
           onNote={(emergencyId, text) => {
             void addNote(text, emergencyId);
           }}
+          onIntake={(payload) => createIntake(payload)}
+          onIntakeEdit={(id, payload) => editIntake(id, payload)}
         />
         </FloorErrorBoundary>
         </div>

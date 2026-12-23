@@ -74,4 +74,6 @@ export const api = {
   listAmbulances: httpApi.listAmbulances,
   reserve: httpApi.reserve,
   arrive: httpApi.arrive,
+  intake: httpApi.intake,
+  patchIntake: httpApi.patchIntake,
 };

@@ -48,6 +48,9 @@ export function LiveErFloor({
   hospitalLng,
   toast = null,
   reconnecting = false,
+  onIntake,
+  onIntakeEdit,
+  canIntake,
 }: LiveErFloorProps) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [internalFilter, setInternalFilter] = useState("ALL");
@@ -522,6 +525,9 @@ export function LiveErFloor({
                 if (hit) occupy(bed, hit);
               }}
               onArrived={onArrived}
+              canIntake={canIntake ?? (assignOk || role === "DOCTOR")}
+              onIntake={onIntake}
+              onIntakeEdit={onIntakeEdit}
             />
           </FloorErrorBoundary>
         ) : null}
@@ -604,6 +610,7 @@ export function toFloorCases(
     latitude?: number | null;
     longitude?: number | null;
     noBedAssigned?: boolean;
+    origin?: string | null;
     patient?: { id?: string; fullName?: string | null; age?: number; sex?: string } | null;
     symptoms?: string[];
     vitals?: FloorCase["vitals"] | null;
@@ -629,6 +636,7 @@ export function toFloorCases(
     latitude: row.latitude,
     longitude: row.longitude,
     noBedAssigned: row.noBedAssigned,
+    origin: row.origin,
     patient: row.patient,
     symptoms: row.symptoms,
     vitals: row.vitals,

@@ -190,12 +190,13 @@ public class ErQueryService {
 			return mapCases(jdbc.queryForList(caseSql() + " ORDER BY e.created_at DESC"));
 		}
 		List<String> mine = access.myZoneCodes(principal);
+		String inbound = "e.assigned_bed_id IS NULL AND e.status <> 'COMPLETED'";
 		if (mine.isEmpty()) {
-			return List.of();
+			return mapCases(jdbc.queryForList(caseSql() + " AND " + inbound + " ORDER BY e.created_at DESC"));
 		}
 		String placeholders = String.join(",", mine.stream().map((code) -> "?").toList());
 		return mapCases(jdbc.queryForList(
-				caseSql() + " AND z.code IN (" + placeholders + ") ORDER BY e.created_at DESC",
+				caseSql() + " AND (z.code IN (" + placeholders + ") OR (" + inbound + ")) ORDER BY e.created_at DESC",
 				mine.toArray()));
 	}
 
@@ -208,7 +209,7 @@ public class ErQueryService {
 	private String caseSql() {
 		return """
 				SELECT e.id, e.case_number, e.status, e.priority, e.created_at, e.updated_at,
-				       e.estimated_arrival_at, e.chief_complaint,
+				       e.estimated_arrival_at, e.chief_complaint, e.origin,
 				       z.code AS zone_code, b.bed_number, b.status AS bed_status, a.vehicle_code,
 				       a.latitude, a.longitude,
 				       p.id AS patient_id, p.first_name, p.last_name, p.is_unidentified,
@@ -262,7 +263,8 @@ public class ErQueryService {
 					bedStatus,
 					number(row.get("latitude")),
 					number(row.get("longitude")),
-					inbound && row.get("bed_number") == null));
+					inbound && row.get("bed_number") == null,
+					string(row.get("origin"))));
 		}
 		return out;
 	}

@@ -28,18 +28,21 @@ public class ErController {
 	private final ErAccess access;
 	private final RfidService rfid;
 	private final AmbulanceGpsService gps;
+	private final TriageService triage;
 
 	public ErController(
 			ErQueryService er,
 			ErCommandService commands,
 			ErAccess access,
 			RfidService rfid,
-			AmbulanceGpsService gps) {
+			AmbulanceGpsService gps,
+			TriageService triage) {
 		this.er = er;
 		this.commands = commands;
 		this.access = access;
 		this.rfid = rfid;
 		this.gps = gps;
+		this.triage = triage;
 	}
 
 	@GetMapping("/me")
@@ -99,6 +102,17 @@ public class ErController {
 	@GetMapping("/ambulances")
 	public List<Map<String, Object>> ambulances() {
 		return gps.fleet();
+	}
+
+	@PostMapping("/intake")
+	public ErCaseView intake(@RequestBody IntakeRequest body, Authentication authentication) {
+		return triage.create(principal(authentication), body);
+	}
+
+	@PatchMapping("/intake/{id}")
+	public ErCaseView patchIntake(
+			@PathVariable UUID id, @RequestBody IntakeRequest body, Authentication authentication) {
+		return triage.update(principal(authentication), id, body);
 	}
 
 	@PostMapping("/reserves")
