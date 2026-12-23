@@ -3,38 +3,18 @@ import type { CaseStatus, FloorBed, FloorCase, FloorRoomInput, LiveErFloorProps 
 import { mergeFloor } from "./layout";
 import { FloorMap } from "./FloorMap";
 import { IncomingLane } from "./IncomingLane";
+import { LiveMap } from "./LiveMap";
 import { PatientPanel } from "./PatientPanel";
 import { StatusLegend } from "./StatusLegend";
 
-const INBOUND = new Set(["CREATED", "EN_ROUTE", "ARRIVED"]);
-
-const DEMO_CASE: FloorCase = {
-  id: "demo-lira",
-  caseNumber: "DEMO-441",
-  status: "EN_ROUTE",
-  priority: "CRITICAL",
-  eta: new Date(Date.now() + 4 * 60_000).toISOString(),
-  ambulanceId: "AMB-07",
-  assignedDoctor: null,
-  patient: { fullName: "Drita Hoxha", age: 41, sex: "F" },
-  symptoms: ["Chest pain", "Shortness of breath"],
-  vitals: {
-    heartRateBpm: 128,
-    systolicMmhg: 88,
-    diastolicMmhg: 52,
-    spo2Percent: 91,
-    respiratoryRate: 24,
-    temperatureC: 36.8,
-  },
-};
-
-function beat(ms: number): Promise<void> {
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  return new Promise((resolve) => window.setTimeout(resolve, reduced ? Math.min(80, ms) : ms));
-}
+const INBOUND = new Set(["CREATED", "EN_ROUTE"]);
 
 function inbound(cases: FloorCase[]): FloorCase[] {
-  return cases.filter((item) => INBOUND.has(String(item.status)) && !item.bedNumber);
+  return cases.filter((item) => {
+    const status = String(item.status);
+    if (INBOUND.has(status)) return true;
+    return status === "ARRIVED" && (item.noBedAssigned || !item.bedNumber);
+  });
 }
 
 export function LiveErFloor({
@@ -44,6 +24,7 @@ export function LiveErFloor({
   role,
   zoneCode,
   onAssign,
+  onArrived,
   onClean,
   onStatus,
   onMove,
@@ -55,9 +36,13 @@ export function LiveErFloor({
   onRoomFilter,
   mineBedIds = [],
   showIncoming = true,
+  ambulances = [],
+  hospitalLat,
+  hospitalLng,
+  toast = null,
+  reconnecting = false,
 }: LiveErFloorProps) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [demo, setDemo] = useState(false);
   const [internalFilter, setInternalFilter] = useState("ALL");
   const [internalBedId, setInternalBedId] = useState<string | null>(null);
   const filter = roomFilter ?? internalFilter;
@@ -162,30 +147,35 @@ export function LiveErFloor({
 
   const occupy = useCallback(
     (bed: FloorBed, floorCase: FloorCase) => {
+      const inboundCase = INBOUND.has(String(floorCase.status));
       const occupied: Partial<FloorBed> = {
-        status: "OCCUPIED",
+        status: inboundCase ? "RESERVED" : "OCCUPIED",
         patientName: floorCase.patient.fullName,
         priority: floorCase.priority,
         emergencyId: floorCase.id,
-        caseStatus: "IN_TREATMENT",
+        caseStatus: inboundCase ? floorCase.status : "IN_TREATMENT",
         statusChangedAt: new Date().toISOString(),
       };
       setOverlay((current) => ({ ...current, [bed.id]: occupied }));
       setLocalCases((current) => {
         const next: FloorCase = {
           ...floorCase,
-          status: "IN_TREATMENT",
+          status: inboundCase ? floorCase.status : "IN_TREATMENT",
           bedNumber: bed.bedNumber,
           zoneCode: bed.roomCode,
+          bedStatus: inboundCase ? "RESERVED" : "OCCUPIED",
         };
         return [next, ...current.filter((item) => item.id !== floorCase.id)];
       });
-      setHiddenIncoming((current) => [...current, floorCase.id]);
+      if (!inboundCase) {
+        setHiddenIncoming((current) => [...current, floorCase.id]);
+      }
       setIncomingId(null);
       pulse(bed.id, true);
       onAssign?.(floorCase.id, { ...bed, ...occupied } as FloorBed);
+      onMove?.(floorCase.id, { ...bed, ...occupied } as FloorBed);
     },
-    [onAssign, pulse],
+    [onAssign, onMove, pulse],
   );
 
   const onSelectBed = useCallback(
@@ -234,7 +224,7 @@ export function LiveErFloor({
   }, [occupy, role, selectedBed, selectedIncoming]);
 
   const markClean = useCallback(() => {
-    if (role !== "HEAD_DOCTOR" || !selectedBed) return;
+    if ((role !== "HEAD_DOCTOR" && role !== "ADMIN") || !selectedBed) return;
     setOverlay((current) => ({
       ...current,
       [selectedBed.id]: {
@@ -274,69 +264,6 @@ export function LiveErFloor({
     },
     [allCases, onStatus, pulse, role, selectedBed, zoneCode],
   );
-
-  useEffect(() => {
-    if (!demo) {
-      setLocalCases((current) => current.filter((item) => item.id !== DEMO_CASE.id));
-      setHiddenIncoming((current) => current.filter((id) => id !== DEMO_CASE.id));
-      return;
-    }
-    let cancelled = false;
-    const demoCase: FloorCase = {
-      ...DEMO_CASE,
-      eta: new Date(Date.now() + 4 * 60_000).toISOString(),
-    };
-    void (async () => {
-      setLocalCases((current) => [demoCase, ...current.filter((item) => item.id !== demoCase.id)]);
-      setIncomingId(demoCase.id);
-      await beat(1200);
-      if (cancelled) return;
-      const beds = roomsRef.current.flatMap((room) => room.beds);
-      const free =
-        beds.find((bed) => bed.status === "AVAILABLE" && bed.bedNumber.startsWith("T-")) ??
-        beds.find((bed) => bed.status === "AVAILABLE");
-      if (!free) return;
-      const keepPatient = Boolean(selectedBedId);
-      if (!keepPatient) setSelectedBedId(free.id);
-      await beat(900);
-      if (cancelled) return;
-      occupy(free, demoCase);
-      await beat(2200);
-      if (cancelled) return;
-      setOverlay((current) => ({
-        ...current,
-        [free.id]: {
-          status: "NEEDS_CLEANING",
-          patientName: null,
-          priority: null,
-          emergencyId: null,
-          caseStatus: null,
-          statusChangedAt: new Date().toISOString(),
-        },
-      }));
-      pulse(free.id);
-      if (!keepPatient) setSelectedBedId(free.id);
-      await beat(1600);
-      if (cancelled) return;
-      setOverlay((current) => ({
-        ...current,
-        [free.id]: {
-          status: "AVAILABLE",
-          patientName: null,
-          priority: null,
-          emergencyId: null,
-          caseStatus: null,
-          statusChangedAt: new Date().toISOString(),
-        },
-      }));
-      pulse(free.id);
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // Start the scripted pass when demo is toggled on; rooms/occupy update inside.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [demo]);
 
   const moveArmed = role === "HEAD_DOCTOR" && selectedBed?.status === "OCCUPIED" && Boolean(selectedBed.emergencyId);
   const assignMode = role === "HEAD_DOCTOR" && (Boolean(selectedIncoming) || moveArmed);
@@ -389,18 +316,30 @@ export function LiveErFloor({
           <button type="button" aria-pressed={theme === "light"} onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}>
             {theme === "dark" ? "Light" : "Dark"}
           </button>
-          <button type="button" aria-pressed={demo} onClick={() => setDemo((value) => !value)}>
-            {demo ? "Stop demo" : "Demo"}
-          </button>
+          {reconnecting ? <span className="ls-reconnect">Reconnecting…</span> : null}
         </div>
         <StatusLegend />
       </header>
+      {toast ? <p className="ls-toast">{toast}</p> : null}
+      {ambulances.length > 0 ? (
+        <LiveMap ambulances={ambulances} hospitalLat={hospitalLat} hospitalLng={hospitalLng} />
+      ) : null}
       <div className={`ls-body${showIncoming ? "" : " ls-body--wide"}`}>
         {showIncoming ? (
           <IncomingLane
             cases={incoming}
             selectedId={incomingId}
             onSelect={(item) => setIncomingId(item.id === incomingId ? null : item.id)}
+            ambulances={ambulances}
+            hospitalLat={hospitalLat}
+            hospitalLng={hospitalLng}
+            canAssign={role === "HEAD_DOCTOR"}
+            freeBeds={rooms.flatMap((room) => room.beds).filter((bed) => bed.status === "AVAILABLE")}
+            onAssign={(emergencyId, bed) => {
+              const hit = allCases.find((item) => item.id === emergencyId);
+              if (hit) occupy(bed, hit);
+            }}
+            onArrived={onArrived}
           />
         ) : null}
         <FloorMap
@@ -463,6 +402,11 @@ export function toFloorCases(
     assignedDoctorId?: string | null;
     zoneCode?: string | null;
     bedNumber?: string | null;
+    bedStatus?: string | null;
+    etaMinutes?: number | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    noBedAssigned?: boolean;
     patient: { id?: string; fullName: string; age?: number; sex?: string };
     symptoms?: string[];
     vitals?: FloorCase["vitals"] | null;
@@ -474,11 +418,20 @@ export function toFloorCases(
     status: row.status,
     priority: row.priority ?? "MODERATE",
     eta: row.eta,
+    etaMinutes:
+      row.etaMinutes ??
+      (row.eta
+        ? Math.max(0, Math.round((new Date(row.eta).getTime() - Date.now()) / 60000))
+        : null),
     ambulanceId: row.ambulanceId,
             assignedDoctor: row.assignedDoctor,
     assignedDoctorId: row.assignedDoctorId,
     zoneCode: row.zoneCode,
     bedNumber: row.bedNumber,
+    bedStatus: row.bedStatus,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    noBedAssigned: row.noBedAssigned,
     patient: row.patient,
     symptoms: row.symptoms,
     vitals: row.vitals,

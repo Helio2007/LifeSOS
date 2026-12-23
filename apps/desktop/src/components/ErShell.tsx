@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  AnnouncementBanners,
   DoctorPanel,
   IncomingLane,
   LiveErFloor,
@@ -28,6 +29,14 @@ export function ErShell() {
     selectBed,
     roomFilter,
     setRoomFilter,
+    ambulances,
+    hospitalLat,
+    hospitalLng,
+    announcements,
+    ackAnnouncement,
+    reconnecting,
+    toast,
+    markArrived,
   } = useEr();
   const [clock, setClock] = useState(() => new Date());
 
@@ -39,9 +48,15 @@ export function ErShell() {
   const floorRooms = useMemo(() => toFloorRooms(rooms), [rooms]);
   const floorCases = useMemo(() => toFloorCases(emergencies), [emergencies]);
   const incoming = useMemo(
-    () => floorCases.filter((item) => !item.bedNumber),
+    () =>
+      floorCases.filter((item) => {
+        const status = String(item.status);
+        return status === "CREATED" || status === "EN_ROUTE" || (status === "ARRIVED" && !item.bedNumber);
+      }),
     [floorCases],
   );
+  const role = staff ? floorRoleOf(staff) : "DOCTOR";
+  const isHead = role === "HEAD_DOCTOR";
   const doctor = staff && staff.role !== "ADMIN" ? enrichDoctor(staff) : null;
   const myPatients = useMemo(
     () => (doctor ? myPatientsOf(floorCases, doctor) : []),
@@ -70,6 +85,7 @@ export function ErShell() {
         <div className="topbar__meta">
           <span className="clock">{clock.toLocaleTimeString()}</span>
           <span className="pill">{USE_MOCK ? "Mock API" : "Live"}</span>
+          {reconnecting ? <span className="pill pill--warn">Reconnecting…</span> : null}
           {staff ? (
             <span className="who">
               <span className="avatar">{staff.initials ?? staff.name.slice(0, 2)}</span>
@@ -101,23 +117,33 @@ export function ErShell() {
               }
             }}
           />
-          <IncomingLane cases={incoming} selectedId={null} onSelect={() => undefined} />
+          {!isHead ? <IncomingLane cases={incoming} selectedId={null} onSelect={() => undefined} /> : null}
         </div>
       ) : null}
 
       {staff ? (
+        <div className="shell__main">
+        <AnnouncementBanners items={announcements} onAck={ackAnnouncement} />
         <LiveErFloor
           rooms={floorRooms}
           incoming={incoming}
           cases={floorCases}
-          role={floorRoleOf(staff)}
+          role={role}
           zoneCode={staff.zoneCode}
           selectedBedId={selectedBedId}
           onSelectBedId={selectBed}
           roomFilter={roomFilter}
           onRoomFilter={setRoomFilter}
           mineBedIds={mineBedIds}
-          showIncoming={!doctor}
+          showIncoming={isHead}
+          ambulances={ambulances}
+          hospitalLat={hospitalLat}
+          hospitalLng={hospitalLng}
+          toast={toast}
+          reconnecting={reconnecting}
+          onArrived={(emergencyId) => {
+            void markArrived(emergencyId);
+          }}
           onStatus={(emergencyId, status) => {
             void updateStatus(status, emergencyId);
           }}
@@ -131,6 +157,7 @@ export function ErShell() {
             void addNote(text, emergencyId);
           }}
         />
+        </div>
       ) : null}
     </div>
   );

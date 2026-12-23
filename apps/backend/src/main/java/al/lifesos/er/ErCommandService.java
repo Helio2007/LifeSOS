@@ -36,10 +36,138 @@ public class ErCommandService {
 	}
 
 	@Transactional
+	public ErCaseView reserve(StaffPrincipal actor, UUID emergencyId, UUID toBedId) {
+		access.requireHead(actor);
+		if (!access.emergencyExists(emergencyId)) {
+			throw ApiException.notFound("Unknown emergency");
+		}
+		List<Map<String, Object>> caseRows = jdbc.queryForList(
+				"SELECT id, status, assigned_bed_id FROM emergencies WHERE id = ? FOR UPDATE OF emergencies",
+				emergencyId);
+		Map<String, Object> emergency = caseRows.get(0);
+		String status = String.valueOf(emergency.get("status"));
+		if (!"CREATED".equals(status) && !"EN_ROUTE".equals(status)) {
+			throw ApiException.conflict("NOT_INBOUND", "Reserve is only for incoming ambulance cases");
+		}
+		List<Map<String, Object>> targetRows = jdbc.queryForList(
+				"""
+						SELECT b.id, b.status, b.bed_number, z.code AS zone_code
+						FROM beds b JOIN hospital_zones z ON z.id = b.zone_id
+						WHERE b.id = ?
+						FOR UPDATE OF b
+						""",
+				toBedId);
+		if (targetRows.isEmpty()) {
+			throw ApiException.notFound("Unknown bed");
+		}
+		Map<String, Object> target = targetRows.get(0);
+		String targetStatus = String.valueOf(target.get("status"));
+		UUID fromBedId = (UUID) emergency.get("assigned_bed_id");
+		if (fromBedId != null && fromBedId.equals(toBedId)) {
+			return queries.emergency(emergencyId);
+		}
+		if ("OCCUPIED".equals(targetStatus)) {
+			throw ApiException.conflict("BED_OCCUPIED", "That bed is occupied");
+		}
+		if ("RESERVED".equals(targetStatus)) {
+			throw ApiException.conflict("BED_RESERVED", "That bed is already reserved");
+		}
+		if (!"AVAILABLE".equals(targetStatus)) {
+			throw ApiException.conflict("BED_NOT_FREE", "Target bed is not available");
+		}
+		String fromZone = releaseReservation(fromBedId, emergencyId, actor);
+		jdbc.update(
+				"""
+						UPDATE beds
+						SET status = 'RESERVED', status_changed_at = now(), updated_at = now(), version = version + 1
+						WHERE id = ?
+						""",
+				toBedId);
+		jdbc.update(
+				"UPDATE emergencies SET assigned_bed_id = ?, updated_at = now(), version = version + 1 WHERE id = ?",
+				toBedId, emergencyId);
+		jdbc.update(
+				"""
+						INSERT INTO emergency_status_history (emergency_id, from_status, to_status, changed_by)
+						VALUES (?, ?, ?, ?)
+						""",
+				emergencyId, status, status, actor.userId());
+		audit(actor.userId(), "BED_ASSIGNED", "bed", toBedId, emergencyId,
+				json("bed_status", "AVAILABLE"),
+				"{\"bed_status\":\"RESERVED\",\"bed\":\"" + target.get("bed_number") + "\"}",
+				"Incoming patient reserved");
+		ErCaseView view = queries.emergency(emergencyId);
+		String toZone = String.valueOf(target.get("zone_code"));
+		events.publish("bed.updated", toZone, view);
+		events.publish("incoming.assigned", toZone, Map.of(
+				"message", "Incoming " + view.priority() + " patient to " + target.get("bed_number"),
+				"bedNumber", target.get("bed_number"),
+				"zoneCode", toZone,
+				"priority", view.priority(),
+				"eta", view.eta(),
+				"emergencyId", view.id(),
+				"patientName", view.patient() == null ? null : view.patient().fullName(),
+				"movedBy", actor.name()));
+		if (fromZone != null && !fromZone.equals(toZone)) {
+			events.publish("bed.updated", fromZone, view);
+		}
+		return view;
+	}
+
+	@Transactional
+	public ErCaseView arrive(StaffPrincipal actor, UUID emergencyId) {
+		if (!access.emergencyExists(emergencyId)) {
+			throw ApiException.notFound("Unknown emergency");
+		}
+		if (!access.isHead(actor) && !"PARAMEDIC".equals(actor.role())) {
+			throw ApiException.forbidden("Only a head doctor or the paramedic can mark arrival");
+		}
+		if ("PARAMEDIC".equals(actor.role())) {
+			Integer ok = jdbc.queryForObject(
+					"""
+							SELECT count(*) FROM emergencies e
+							JOIN work_schedules w ON w.ambulance_id = e.ambulance_id
+							WHERE e.id = ? AND w.user_id = ? AND w.status = 'SCHEDULED'
+							  AND w.start_time <= now() AND now() < w.end_time
+							""",
+					Integer.class, emergencyId, actor.userId());
+			if (ok == null || ok == 0) {
+				throw ApiException.forbidden("This case is not on your ambulance");
+			}
+		}
+		List<Map<String, Object>> rows = jdbc.queryForList(
+				"SELECT status FROM emergencies WHERE id = ?", emergencyId);
+		String from = String.valueOf(rows.get(0).get("status"));
+		if ("ARRIVED".equals(from) || "IN_TREATMENT".equals(from) || "COMPLETED".equals(from)) {
+			return queries.emergency(emergencyId);
+		}
+		if (!"EN_ROUTE".equals(from) && !"CREATED".equals(from)) {
+			throw ApiException.conflict("INVALID_TRANSITION", "Cannot arrive from " + from);
+		}
+		if ("CREATED".equals(from)) {
+			changeStatus(headOrSelf(actor), emergencyId, "EN_ROUTE");
+		}
+		return changeStatus(headOrSelf(actor), emergencyId, "ARRIVED");
+	}
+
+	private StaffPrincipal headOrSelf(StaffPrincipal actor) {
+		if (access.isHead(actor)) {
+			return actor;
+		}
+		return new StaffPrincipal(actor.userId(), "HEAD_DOCTOR", actor.name());
+	}
+
+	@Transactional
 	public ErCaseView move(StaffPrincipal actor, UUID emergencyId, UUID toBedId) {
 		access.requireHead(actor);
 		if (!access.emergencyExists(emergencyId)) {
 			throw ApiException.notFound("Unknown emergency");
+		}
+		List<Map<String, Object>> preview = jdbc.queryForList(
+				"SELECT status FROM emergencies WHERE id = ?", emergencyId);
+		String inbound = String.valueOf(preview.get(0).get("status"));
+		if ("CREATED".equals(inbound) || "EN_ROUTE".equals(inbound)) {
+			return reserve(actor, emergencyId, toBedId);
 		}
 		List<Map<String, Object>> targetRows = jdbc.queryForList(
 				"""
@@ -54,7 +182,14 @@ public class ErCommandService {
 			throw ApiException.notFound("Unknown bed");
 		}
 		Map<String, Object> target = targetRows.get(0);
-		if (!"AVAILABLE".equals(String.valueOf(target.get("status")))) {
+		String targetStatus = String.valueOf(target.get("status"));
+		if ("OCCUPIED".equals(targetStatus)) {
+			throw ApiException.conflict("BED_OCCUPIED", "That bed is occupied");
+		}
+		if ("RESERVED".equals(targetStatus)) {
+			throw ApiException.conflict("BED_RESERVED", "That bed is already reserved");
+		}
+		if (!"AVAILABLE".equals(targetStatus)) {
 			throw ApiException.conflict("BED_NOT_FREE", "Target bed is not available");
 		}
 
@@ -212,6 +347,16 @@ public class ErCommandService {
 				rawTo, doctorId, enRoute, arrived, treatment, completed, emergencyId);
 
 		UUID bedId = (UUID) row.get("assigned_bed_id");
+		if ("ARRIVED".equals(rawTo) && bedId != null) {
+			jdbc.update(
+					"""
+							UPDATE beds
+							SET status = 'OCCUPIED', status_changed_at = now(),
+							    updated_at = now(), version = version + 1
+							WHERE id = ? AND status = 'RESERVED'
+							""",
+					bedId);
+		}
 		if ("COMPLETED".equals(rawTo) && bedId != null) {
 			jdbc.update(
 					"""
@@ -405,6 +550,36 @@ public class ErCommandService {
 				"startTime", start.toString(),
 				"endTime", end.toString(),
 				"status", "SCHEDULED");
+	}
+
+	private String releaseReservation(UUID fromBedId, UUID emergencyId, StaffPrincipal actor) {
+		if (fromBedId == null) {
+			return null;
+		}
+		List<Map<String, Object>> fromRows = jdbc.queryForList(
+				"""
+						SELECT b.id, b.status, z.code AS zone_code
+						FROM beds b JOIN hospital_zones z ON z.id = b.zone_id
+						WHERE b.id = ?
+						FOR UPDATE OF b
+						""",
+				fromBedId);
+		if (fromRows.isEmpty()) {
+			return null;
+		}
+		String fromZone = String.valueOf(fromRows.get(0).get("zone_code"));
+		jdbc.update(
+				"""
+						UPDATE beds
+						SET status = 'AVAILABLE', status_changed_at = now(),
+						    updated_at = now(), version = version + 1
+						WHERE id = ?
+						""",
+				fromBedId);
+		audit(actor.userId(), "BED_RELEASED", "bed", fromBedId, emergencyId,
+				json("bed_status", "RESERVED"), json("bed_status", "AVAILABLE"),
+				"Reservation moved");
+		return fromZone;
 	}
 
 	private void audit(

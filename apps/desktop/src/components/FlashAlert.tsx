@@ -40,30 +40,33 @@ export function FlashAlert() {
         <p className="flash__kicker">
           {pendingAlert.critical ? "CRITICAL" : pendingAlert.priority ?? pendingAlert.status}
         </p>
-        <h2 id="flash-title">{patient.fullName}</h2>
+        <h2 id="flash-title">{patient?.fullName ?? "Incoming patient"}</h2>
         <p className="flash__meta">
-          {patient.age}y · {patient.sex}
+          {patient?.age != null ? `${patient.age}y` : ""}
+          {patient?.sex ? ` · ${patient.sex}` : ""}
           {ambulanceId ? ` · ${ambulanceId}` : ""}
-          {` · ${etaLabel(pendingAlert.eta)}`}
-          {` · ${pendingAlert.status.replaceAll("_", " ")}`}
+          {pendingAlert.etaMinutes != null ? ` · ETA ${pendingAlert.etaMinutes} min` : ` · ${etaLabel(pendingAlert.eta)}`}
+          {pendingAlert.status ? ` · ${String(pendingAlert.status).replaceAll("_", " ")}` : ""}
         </p>
-        <dl className="flash__vitals">
-          <div>
-            <dt>HR</dt>
-            <dd>{vitals.heartRateBpm}</dd>
-          </div>
-          <div>
-            <dt>BP</dt>
-            <dd>
-              {vitals.systolicMmhg}/{vitals.diastolicMmhg}
-            </dd>
-          </div>
-          <div>
-            <dt>SpO2</dt>
-            <dd>{vitals.spo2Percent}%</dd>
-          </div>
-        </dl>
-        <p className="flash__symptoms">{symptoms.join(" · ")}</p>
+        {vitals ? (
+          <dl className="flash__vitals">
+            <div>
+              <dt>HR</dt>
+              <dd>{vitals.heartRateBpm}</dd>
+            </div>
+            <div>
+              <dt>BP</dt>
+              <dd>
+                {vitals.systolicMmhg}/{vitals.diastolicMmhg}
+              </dd>
+            </div>
+            <div>
+              <dt>SpO2</dt>
+              <dd>{vitals.spo2Percent}%</dd>
+            </div>
+          </dl>
+        ) : null}
+        <p className="flash__symptoms">{(symptoms ?? []).join(" · ")}</p>
         <button type="button" className="btn btn--alert" onClick={ackAlert}>
           Open case
         </button>

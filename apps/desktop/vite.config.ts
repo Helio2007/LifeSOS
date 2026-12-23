@@ -7,6 +7,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
+  define: {
+    global: "globalThis",
+  },
   base: "./",
   server: {
     host: "127.0.0.1",

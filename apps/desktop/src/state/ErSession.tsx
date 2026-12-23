@@ -12,11 +12,16 @@ import type {
   EmergencyStatus,
   RfidVerifyResponse,
 } from "@lifesos/contracts";
+import { WS_EVENTS } from "@lifesos/contracts";
+import type { AnnouncementBanner } from "@lifesos/er-floor";
+import { toAmbulanceMarkers, type AmbulanceMarker } from "@lifesos/er-floor";
 import { api, USE_MOCK } from "../api/client";
+import { API_BASE } from "../api/http";
 import type { BindTarget, DemoCard } from "../api/http";
 import type { ErRoomView } from "../api/rooms";
+import { connectStomp } from "../api/ws";
 import { ApiError, DEMO_RFID_CARDS } from "../mock/inProcessApi";
-import { stopAlertSound, unlockAudio } from "../audio/alertSound";
+import { playAlertSound, stopAlertSound, unlockAudio } from "../audio/alertSound";
 import { prefersReducedMotion } from "../staff/identity";
 
 const SESSION_KEY = "lifesos.er.session.v1";
@@ -51,6 +56,14 @@ interface ErContextValue {
   bindTargets: BindTarget[];
   busy: boolean;
   selected: Emergency | null;
+  ambulances: AmbulanceMarker[];
+  hospitalLat: number;
+  hospitalLng: number;
+  announcements: AnnouncementBanner[];
+  reconnecting: boolean;
+  toast: string | null;
+  ackAnnouncement: (id: string) => void;
+  markArrived: (emergencyId: string) => Promise<void>;
   verifyRfid: (uid: string) => Promise<void>;
   bindRfid: (username: string) => Promise<void>;
   lockDesk: () => void;
@@ -101,6 +114,12 @@ export function ErProvider({ children }: { children: ReactNode }) {
   const [demoCards, setDemoCards] = useState(DEMO_RFID_CARDS);
   const [bindTargets, setBindTargets] = useState<BindTarget[]>([]);
   const [usingBackend, setUsingBackend] = useState(!USE_MOCK);
+  const [ambulances, setAmbulances] = useState<AmbulanceMarker[]>([]);
+  const [hospitalLat, setHospitalLat] = useState(41.3342);
+  const [hospitalLng, setHospitalLng] = useState(19.8348);
+  const [announcements, setAnnouncements] = useState<AnnouncementBanner[]>([]);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   const upsert = useCallback((incoming: Emergency) => {
     setEmergencies((prev) => {
@@ -127,12 +146,17 @@ export function ErProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadDesk = useCallback(async (token: string) => {
-    const [cases, roomRows] = await Promise.all([
+    const [cases, roomRows, fleet] = await Promise.all([
       api.listEmergencies(token),
       api.listRooms(token).catch(() => [] as ErRoomView[]),
+      api.listAmbulances(token).catch(() => [] as Record<string, unknown>[]),
     ]);
     setEmergencies(cases);
     setRooms(roomRows);
+    const rows = fleet as Array<Record<string, unknown>>;
+    if (rows[0]?.hospitalLat != null) setHospitalLat(Number(rows[0].hospitalLat));
+    if (rows[0]?.hospitalLng != null) setHospitalLng(Number(rows[0].hospitalLng));
+    setAmbulances(toAmbulanceMarkers(rows as Parameters<typeof toAmbulanceMarkers>[0]));
   }, []);
 
   useEffect(() => {
@@ -142,6 +166,79 @@ export function ErProvider({ children }: { children: ReactNode }) {
     }, 4000);
     return () => window.clearInterval(timer);
   }, [loadDesk, staff]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    if (!staff?.token || USE_MOCK) return;
+    const isHead = (staff.displayRole ?? "").toLowerCase().includes("head");
+    const destinations = isHead
+      ? ["/topic/er"]
+      : (staff.myRooms ?? (staff.zoneCode ? [staff.zoneCode] : [])).map((code) => `/topic/er/${code}`);
+    if (destinations.length === 0) return;
+    return connectStomp({
+      httpBase: API_BASE,
+      token: staff.token,
+      destinations,
+      onStatus: setReconnecting,
+      onReconnect: () => {
+        void loadDesk(staff.token);
+      },
+      onEvent: (event) => {
+        const type = String(event.type ?? "");
+        const payload = (event.payload ?? {}) as Record<string, unknown>;
+        if (type === WS_EVENTS.EMERGENCY_CREATED && isHead) {
+          const incoming = payload as unknown as Emergency;
+          if (incoming?.id && incoming.patient) {
+            setPendingAlert(incoming);
+            playAlertSound();
+          }
+          void loadDesk(staff.token);
+          return;
+        }
+        if (type === WS_EVENTS.INCOMING_ASSIGNED && !isHead) {
+          const eta = payload.eta ? String(payload.eta) : "";
+          setToast(String(payload.message ?? "Incoming patient") + (eta ? ` · ${eta}` : ""));
+          playAlertSound();
+          void loadDesk(staff.token);
+          return;
+        }
+        if (type === WS_EVENTS.ANNOUNCEMENT) {
+          const banner: AnnouncementBanner = {
+            id: String(payload.id ?? crypto.randomUUID()),
+            severity: String(payload.severity ?? "INFO"),
+            body: String(payload.body ?? ""),
+            target: String(payload.target ?? "ALL"),
+          };
+          setAnnouncements((prev) => [banner, ...prev.filter((item) => item.id !== banner.id)]);
+          if (banner.severity === "INFO") {
+            window.setTimeout(() => {
+              setAnnouncements((prev) => prev.filter((item) => item.id !== banner.id));
+            }, 8000);
+          }
+          return;
+        }
+        if (type === WS_EVENTS.AMBULANCE_LOCATION) {
+          void loadDesk(staff.token);
+          return;
+        }
+        if (type === WS_EVENTS.BED_UPDATED || type === WS_EVENTS.EMERGENCY_UPDATED) {
+          const zone = String(payload.zoneCode ?? "");
+          const movedBy = payload.movedBy ? String(payload.movedBy) : "the head doctor";
+          if (!isHead && zone && staff.myRooms && !staff.myRooms.includes(zone) && selectedBedId) {
+            setToast(`Moved to ${zone} by ${movedBy}`);
+            setSelectedBedId(null);
+            setSelectedId(null);
+          }
+          void loadDesk(staff.token);
+        }
+      },
+    });
+  }, [loadDesk, selectedBedId, staff]);
 
   useEffect(() => {
     let cancelled = false;
@@ -272,6 +369,10 @@ export function ErProvider({ children }: { children: ReactNode }) {
     setSelectedBedId(null);
     setRoomFilter("ALL");
     setPendingAlert(null);
+    setAmbulances([]);
+    setAnnouncements([]);
+    setToast(null);
+    setReconnecting(false);
   }, []);
 
   const selectCase = useCallback((id: string) => {
@@ -360,6 +461,26 @@ export function ErProvider({ children }: { children: ReactNode }) {
     [loadDesk, requireStaff],
   );
 
+  const markArrived = useCallback(
+    async (emergencyId: string) => {
+      const actor = requireStaff();
+      if (!actor.token) return;
+      setBusy(true);
+      try {
+        const updated = await api.arrive(actor.token, emergencyId);
+        upsert(updated);
+        await loadDesk(actor.token);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [loadDesk, requireStaff, upsert],
+  );
+
+  const ackAnnouncement = useCallback((id: string) => {
+    setAnnouncements((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
   const setRoomStatus = useCallback(
     async (code: string, status: string) => {
       const actor = requireStaff();
@@ -401,6 +522,14 @@ export function ErProvider({ children }: { children: ReactNode }) {
       bindTargets,
       busy,
       selected,
+      ambulances,
+      hospitalLat,
+      hospitalLng,
+      announcements,
+      reconnecting,
+      toast,
+      ackAnnouncement,
+      markArrived,
       verifyRfid,
       bindRfid,
       lockDesk,
@@ -433,6 +562,14 @@ export function ErProvider({ children }: { children: ReactNode }) {
       bindTargets,
       busy,
       selected,
+      ambulances,
+      hospitalLat,
+      hospitalLng,
+      announcements,
+      reconnecting,
+      toast,
+      ackAnnouncement,
+      markArrived,
       verifyRfid,
       bindRfid,
       lockDesk,

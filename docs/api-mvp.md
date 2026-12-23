@@ -98,27 +98,55 @@ Success (`packages/contracts/json/rfid-verify-response.json`):
 
 Spring Security still gates apps: `/api/er/**` is `DOCTOR` + `HEAD_DOCTOR`, `/api/admin/**` is `ADMIN`, `/api/mobile/**` is `PARAMEDIC`. Service-level checks then filter rooms.
 
-| Method | Path | DOCTOR | HEAD_DOCTOR | ADMIN |
-| --- | --- | --- | --- | --- |
-| POST | `/api/rfid/verify` `client=DESKTOP` | yes | yes | 403 |
-| POST | `/api/rfid/verify` `client=WEB` | 403 | 403 | yes |
-| GET | `/api/er/me` | own session | own session | 403 |
-| GET | `/api/er/rooms` | own rooms only | all rooms | 403 |
-| GET | `/api/er/rooms/{code}` | own, else 403 | all | 403 |
-| PATCH | `/api/er/rooms/{code}` | 403 | open/close | 403 |
-| GET | `/api/er/emergencies` | cases in own rooms | all | 403 |
-| GET | `/api/er/emergencies/{id}` | own rooms, else 403 | all | 403 |
-| POST | `/api/er/emergencies/{id}/notes` | own rooms | all rooms | 403 |
-| POST | `/api/er/emergencies/{id}/treatments` | own rooms | all rooms | 403 |
-| PATCH | `/api/er/emergencies/{id}/status` | 403 | valid next status only | 403 |
-| POST | `/api/er/moves` | 403 | free bed only | 403 |
-| PATCH | `/api/er/beds/{id}` | 403 | AVAILABLE / NEEDS_CLEANING / OUT_OF_SERVICE | 403 |
-| POST | `/api/er/shifts` | 403 | assign doctor shift | 403 |
-| GET | `/api/admin/overview` | 403 | 403 | yes (no medical actions) |
+| Method | Path | PARAMEDIC | DOCTOR | HEAD_DOCTOR | ADMIN |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/rfid/verify` `client=DESKTOP` | 403 | yes | yes | 403 |
+| POST | `/api/rfid/verify` `client=WEB` | 403 | 403 | 403 | yes |
+| POST | `/api/rfid/verify` `client=MOBILE` | yes | 403 | 403 | 403 |
+| GET | `/api/er/me` | 403 | own session | own session | 403 |
+| GET | `/api/er/rooms` | 403 | own rooms only | all rooms | 403 |
+| GET | `/api/er/rooms/{code}` | 403 | own, else 403 | all | 403 |
+| PATCH | `/api/er/rooms/{code}` | 403 | 403 | open/close | 403 |
+| GET | `/api/er/emergencies` | 403 | cases in own rooms | all | 403 |
+| GET | `/api/er/emergencies/{id}` | 403 | own rooms, else 403 | all | 403 |
+| POST | `/api/er/emergencies/{id}/notes` | 403 | own rooms | all rooms | 403 |
+| POST | `/api/er/emergencies/{id}/treatments` | 403 | own rooms | all rooms | 403 |
+| PATCH | `/api/er/emergencies/{id}/status` | 403 | 403 | valid next status only | 403 |
+| POST | `/api/er/emergencies/{id}/arrived` | 403 | 403 (service) | yes | 403 |
+| POST | `/api/mobile/emergencies/{id}/arrived` | own ambulance | 403 | 403 | 403 |
+| GET | `/api/er/ambulances` | 403 | fleet read | fleet read | 403 |
+| POST | `/api/ambulances/{id}/location` | own ambulance | 403 | 403 | 403 |
+| POST | `/api/mobile/ambulances/{id}/location` | own ambulance | 403 | 403 | 403 |
+| POST | `/api/er/reserves` | 403 | 403 | AVAILABLE bed → RESERVED | 403 |
+| POST | `/api/er/moves` | 403 | 403 | inbound = reserve; in-bed = OCCUPIED | 403 |
+| PATCH | `/api/er/beds/{id}` | 403 | 403 | AVAILABLE / NEEDS_CLEANING / OUT_OF_SERVICE | 403 |
+| POST | `/api/er/shifts` | 403 | 403 | assign doctor shift | 403 |
+| GET | `/api/admin/overview` | 403 | 403 | 403 | yes (fleet + announcements) |
+| POST | `/api/admin/announcements` | 403 | 403 | 403 | INFO / WARNING / CRITICAL |
+| PATCH | `/api/admin/beds/{id}` | 403 | 403 | 403 | NEEDS_CLEANING → AVAILABLE |
+| PATCH | `/api/admin/ambulances/{id}` | 403 | 403 | 403 | AVAILABLE / BUSY / OFFLINE |
+| POST | `/api/demo/start` `pause` `speed` `reset` | 403 | 403 | 403 | yes |
 
-**Admin does not move patients or change emergency status.** Those are head-doctor actions. The Command Center stays overview, ambulances, beds, staff, schedules, stats.
+**Admin does not move patients or change emergency status.** Those are head-doctor actions. The Command Center is overview, live map, ambulances, housekeeping, broadcasts, and the demo driver.
 
-WebSocket: `HEAD_DOCTOR` may subscribe `/topic/er` (everything) and `/topic/er/{zoneCode}`. `DOCTOR` may only subscribe `/topic/er/{zoneCode}` for a room they currently hold a shift in. Flash Alerts for a doctor fire only on that room topic.
+### Additive JSON on `Emergency` (existing fields unchanged)
+
+`bedStatus`, `etaMinutes`, `latitude`, `longitude`, `noBedAssigned`
+
+### WebSocket events
+
+STOMP at `/ws`. `HEAD_DOCTOR` → `/topic/er`. `DOCTOR` → `/topic/er/{zoneCode}` for current shifts. `ADMIN` → `/topic/command`.
+
+| `type` | Who | Meaning |
+| --- | --- | --- |
+| `emergency.created` | HEAD + ADMIN | Flash Alert; incoming ambulance case |
+| `emergency.updated` | zone + HEAD + ADMIN | Status / notes / arrival |
+| `bed.updated` | zone + HEAD + ADMIN | Reserve, occupy, clean, move |
+| `incoming.assigned` | target room + HEAD + ADMIN | Doctor toast: incoming patient to bed |
+| `ambulance.location` | HEAD + ADMIN | GPS point, ETA, trail |
+| `announcement` | target room(s) + HEAD + ADMIN | Command Center broadcast |
+
+WebSocket: `HEAD_DOCTOR` may subscribe `/topic/er` (everything) and `/topic/er/{zoneCode}`. `DOCTOR` may only subscribe `/topic/er/{zoneCode}` for a room they currently hold a shift in. Hospital-wide announcements are also fanned out to every room topic so doctors see them.
 
 Unknown UID → `401` or `404` with no staff token. The ER terminal uses this response as the **session**: identity, role, and token. There is no username/password path on the desk. Until a successful verify, the UI stays on a lock screen and must not show patient/case details (Flash Alert may only say that a case arrived).
 

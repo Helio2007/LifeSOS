@@ -29,4 +29,6 @@ export { BedSeat } from "./BedSeat";
 export { BedTooltip } from "./BedTooltip";
 export { PatientPanel } from "./PatientPanel";
 export { IncomingLane } from "./IncomingLane";
+export { LiveMap, toAmbulanceMarkers, type AmbulanceMarker } from "./LiveMap";
 export { StatusLegend } from "./StatusLegend";
+export { AnnouncementBanners, type AnnouncementBanner } from "./AnnouncementBanners";

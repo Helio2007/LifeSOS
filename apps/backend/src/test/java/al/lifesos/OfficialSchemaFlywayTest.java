@@ -47,7 +47,9 @@ class OfficialSchemaFlywayTest {
 				String.class);
 
 		assertThat(tables).containsExactly(
+				"ambulance_locations",
 				"ambulances",
+				"announcements",
 				"audit_logs",
 				"beds",
 				"clinical_notes",

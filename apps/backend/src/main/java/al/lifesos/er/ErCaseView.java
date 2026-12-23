@@ -19,5 +19,9 @@ public record ErCaseView(
 		PatientView patient,
 		List<String> symptoms,
 		VitalsView vitals,
-		List<NoteView> notes) {
+		List<NoteView> notes,
+		String bedStatus,
+		Double latitude,
+		Double longitude,
+		boolean noBedAssigned) {
 }

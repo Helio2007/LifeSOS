@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RfidVerifyResponse } from "@lifesos/contracts";
+import { WS_EVENTS } from "@lifesos/contracts";
 import {
+  AnnouncementBanners,
   LiveErFloor,
+  LiveMap,
   floorRoleOf,
+  toAmbulanceMarkers,
   toFloorCases,
   toFloorRooms,
+  type AmbulanceMarker,
+  type AnnouncementBanner,
   type FloorRole,
   type FloorRoomInput,
 } from "@lifesos/er-floor";
 import { RfidCatcher } from "./RfidCatcher";
+import { connectStomp } from "./ws";
 
 const API = (import.meta.env.VITE_API_BASE as string | undefined) || "http://127.0.0.1:8080";
 
@@ -29,6 +36,9 @@ interface Overview {
     assignedDoctor?: string | null;
     zoneCode?: string;
     bedNumber?: string | null;
+    bedStatus?: string | null;
+    etaMinutes?: number | null;
+    noBedAssigned?: boolean;
     patient: { fullName: string; age?: number; sex?: string };
     vitals?: {
       heartRateBpm: number;
@@ -39,8 +49,27 @@ interface Overview {
       temperatureC: number;
     } | null;
   }>;
-  ambulances: Array<{ id: string; code: string; status: string; plate_number: string }>;
+  ambulances: Array<{
+    id: string;
+    code?: string;
+    vehicle_code?: string;
+    status: string;
+    plate_number?: string;
+    latitude?: number | null;
+    longitude?: number | null;
+    etaMinutes?: number | null;
+    trail?: Array<{ lat?: number; lng?: number }>;
+  }>;
   beds: Array<{ id: string; bed_number: string; status: string; zone_code: string }>;
+  hospital?: { lat: number; lng: number };
+  announcements?: AnnouncementBanner[];
+}
+
+interface DemoStatus {
+  running?: boolean;
+  paused?: boolean;
+  speed?: number;
+  tick?: number;
 }
 
 function roomsFromOverview(overview: Overview | null): FloorRoomInput[] {
@@ -69,6 +98,10 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+async function readJson<T>(res: Response): Promise<T> {
+  return (await res.json()) as T;
+}
+
 export default function App() {
   const [staff, setStaff] = useState<RfidVerifyResponse | null>(null);
   const [pending, setPending] = useState<RfidVerifyResponse | null>(null);
@@ -76,6 +109,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [lastUid, setLastUid] = useState<string | null>(null);
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [banners, setBanners] = useState<AnnouncementBanner[]>([]);
 
   const verify = useCallback(async (uid: string) => {
     setLastUid(uid);
@@ -105,15 +140,10 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!staff) {
-      setOverview(null);
-      return;
-    }
-    let cancelled = false;
-    const load = () => {
+  const loadOverview = useCallback(
+    (token: string) => {
       void fetch(`${API}/api/admin/overview`, {
-        headers: { Authorization: `Bearer ${staff.token}` },
+        headers: { Authorization: `Bearer ${token}` },
       })
         .then(async (res) => {
           if (res.status === 403) {
@@ -125,19 +155,56 @@ export default function App() {
           return res.json() as Promise<Overview>;
         })
         .then((data) => {
-          if (!cancelled) setOverview(data);
+          setOverview(data);
+          setError(null);
         })
         .catch((err: unknown) => {
-          if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load");
+          setError(err instanceof Error ? err.message : "Failed to load");
         });
-    };
-    load();
-    const timer = window.setInterval(load, 4000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [staff]);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!staff) {
+      setOverview(null);
+      setBanners([]);
+      return;
+    }
+    loadOverview(staff.token);
+    const timer = window.setInterval(() => loadOverview(staff.token), 4000);
+    return () => window.clearInterval(timer);
+  }, [loadOverview, staff]);
+
+  useEffect(() => {
+    if (!staff?.token) return;
+    return connectStomp({
+      httpBase: API,
+      token: staff.token,
+      destinations: ["/topic/command"],
+      onStatus: setReconnecting,
+      onReconnect: () => loadOverview(staff.token),
+      onEvent: (event) => {
+        const type = String(event.type ?? "");
+        const payload = (event.payload ?? {}) as Record<string, unknown>;
+        if (type === WS_EVENTS.ANNOUNCEMENT) {
+          const banner: AnnouncementBanner = {
+            id: String(payload.id ?? crypto.randomUUID()),
+            severity: String(payload.severity ?? "INFO"),
+            body: String(payload.body ?? ""),
+            target: String(payload.target ?? "ALL"),
+          };
+          setBanners((prev) => [banner, ...prev.filter((item) => item.id !== banner.id)]);
+          if (banner.severity === "INFO") {
+            window.setTimeout(() => {
+              setBanners((prev) => prev.filter((item) => item.id !== banner.id));
+            }, 8000);
+          }
+        }
+        loadOverview(staff.token);
+      },
+    });
+  }, [loadOverview, staff]);
 
   const phase = pending ? "ok" : error ? "err" : busy ? "scan" : "idle";
 
@@ -191,6 +258,7 @@ export default function App() {
               <h1>Command Center</h1>
             </div>
             <div className="who">
+              {reconnecting ? <span className="ls-reconnect">Reconnecting…</span> : null}
               <span className="avatar">{staff.initials ?? "AD"}</span>
               <div>
                 <strong>
@@ -215,28 +283,223 @@ export default function App() {
             </div>
           </header>
 
+          <AnnouncementBanners
+            items={banners}
+            onAck={(id) => setBanners((prev) => prev.filter((item) => item.id !== id))}
+          />
           {error ? <p className="error" style={{ padding: "0 1.4rem" }}>{error}</p> : null}
 
-          <CommandFloor overview={overview} role={floorRoleOf(staff)} />
+          <CommandFloor
+            overview={overview}
+            role={floorRoleOf(staff)}
+            token={staff.token}
+            onRefresh={() => loadOverview(staff.token)}
+          />
         </div>
       )}
     </>
   );
 }
 
-function CommandFloor({ overview, role }: { overview: Overview | null; role: FloorRole }) {
+function CommandFloor({
+  overview,
+  role,
+  token,
+  onRefresh,
+}: {
+  overview: Overview | null;
+  role: FloorRole;
+  token: string;
+  onRefresh: () => void;
+}) {
   const rooms = useMemo(() => roomsFromOverview(overview), [overview]);
   const cases = useMemo(() => toFloorCases(overview?.emergencies ?? []), [overview]);
   const incoming = useMemo(
-    () => cases.filter((item) => !item.bedNumber),
+    () =>
+      cases.filter((item) => {
+        const status = String(item.status);
+        return status === "CREATED" || status === "EN_ROUTE" || (status === "ARRIVED" && !item.bedNumber);
+      }),
     [cases],
   );
+  const ambulances: AmbulanceMarker[] = useMemo(
+    () => toAmbulanceMarkers(overview?.ambulances ?? []),
+    [overview],
+  );
+  const hospitalLat = overview?.hospital?.lat ?? 41.3342;
+  const hospitalLng = overview?.hospital?.lng ?? 19.8348;
+
   return (
-    <LiveErFloor
-      rooms={rooms}
-      incoming={incoming}
-      cases={cases}
-      role={role}
-    />
+    <div className="command">
+      <LiveMap
+        ambulances={ambulances}
+        hospitalLat={hospitalLat}
+        hospitalLng={hospitalLng}
+      />
+      <div className="command__panels">
+        <FleetPanel ambulances={overview?.ambulances ?? []} token={token} onRefresh={onRefresh} />
+        <BroadcastPanel token={token} onRefresh={onRefresh} />
+        <DemoPanel token={token} onRefresh={onRefresh} />
+      </div>
+      <LiveErFloor
+        rooms={rooms}
+        incoming={incoming}
+        cases={cases}
+        role={role}
+        showIncoming
+        onBedStatus={(bed) => {
+          void fetch(`${API}/api/admin/beds/${bed.id}`, {
+            method: "PATCH",
+            headers: { Authorization: `Bearer ${token}` },
+          }).then(onRefresh);
+        }}
+      />
+    </div>
+  );
+}
+
+function FleetPanel({
+  ambulances,
+  token,
+  onRefresh,
+}: {
+  ambulances: Overview["ambulances"];
+  token: string;
+  onRefresh: () => void;
+}) {
+  return (
+    <section className="card">
+      <h3>Ambulances</h3>
+      <div className="ls-fleet">
+        {ambulances.map((amb) => (
+          <label key={amb.id} className="ls-fleet__item">
+            <span className={`ls-fleet__dot ls-fleet__dot--${String(amb.status).toLowerCase()}`} />
+            <span>{amb.code ?? amb.vehicle_code}</span>
+            <select
+              value={amb.status}
+              onChange={(event) => {
+                void fetch(`${API}/api/admin/ambulances/${amb.id}`, {
+                  method: "PATCH",
+                  headers: {
+                    Authorization: `Bearer ${token}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({ status: event.target.value }),
+                }).then(onRefresh);
+              }}
+            >
+              <option value="AVAILABLE">AVAILABLE</option>
+              <option value="BUSY">BUSY</option>
+              <option value="OFFLINE">OFFLINE</option>
+            </select>
+          </label>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function BroadcastPanel({ token, onRefresh }: { token: string; onRefresh: () => void }) {
+  const [severity, setSeverity] = useState("INFO");
+  const [target, setTarget] = useState("ALL");
+  const [body, setBody] = useState("");
+  return (
+    <section className="card">
+      <h3>Broadcast</h3>
+      <form
+        className="broadcast"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!body.trim()) return;
+          void fetch(`${API}/api/admin/announcements`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ severity, target, body }),
+          }).then(() => {
+            setBody("");
+            onRefresh();
+          });
+        }}
+      >
+        <select value={severity} onChange={(event) => setSeverity(event.target.value)}>
+          <option value="INFO">INFO</option>
+          <option value="WARNING">WARNING</option>
+          <option value="CRITICAL">CRITICAL</option>
+        </select>
+        <select value={target} onChange={(event) => setTarget(event.target.value)}>
+          <option value="ALL">Everyone</option>
+          <option value="ER-A">ER-A</option>
+          <option value="ER-B">ER-B</option>
+        </select>
+        <input
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          placeholder="Announcement…"
+        />
+        <button type="submit" className="btn">
+          Send
+        </button>
+      </form>
+    </section>
+  );
+}
+
+function DemoPanel({ token, onRefresh }: { token: string; onRefresh: () => void }) {
+  const [status, setStatus] = useState<DemoStatus>({});
+  const refresh = useCallback(() => {
+    void fetch(`${API}/api/demo/status`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => readJson<DemoStatus>(res))
+      .then(setStatus);
+  }, [token]);
+  useEffect(() => {
+    refresh();
+    const timer = window.setInterval(refresh, 2000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+  const post = (path: string, body?: object) => {
+    void fetch(`${API}/api/demo/${path}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: body ? JSON.stringify(body) : "{}",
+    }).then(() => {
+      refresh();
+      onRefresh();
+    });
+  };
+  return (
+    <section className="card">
+      <h3>Demo scenario</h3>
+      <p className="hint">
+        {status.running ? (status.paused ? "Paused" : "Running") : "Idle"}
+        {status.speed ? ` · ${status.speed}x` : ""}
+        {status.tick != null ? ` · tick ${status.tick}` : ""}
+      </p>
+      <div className="demo-actions">
+        <button type="button" className="btn" onClick={() => post("start", { speed: status.speed ?? 1 })}>
+          Start
+        </button>
+        <button type="button" className="btn" onClick={() => post("pause")}>
+          {status.paused ? "Resume" : "Pause"}
+        </button>
+        <button type="button" className="btn" onClick={() => post("speed", { speed: 1 })}>
+          1x
+        </button>
+        <button type="button" className="btn" onClick={() => post("speed", { speed: 2 })}>
+          2x
+        </button>
+        <button type="button" className="btn" onClick={() => post("speed", { speed: 5 })}>
+          5x
+        </button>
+        <button type="button" className="btn" onClick={() => post("reset")}>
+          Reset
+        </button>
+      </div>
+    </section>
   );
 }

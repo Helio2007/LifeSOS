@@ -35,3 +35,8 @@ lifesos:
   jwt:
     secret: ${LIFESOS_JWT_SECRET:lifesos-demo-hmac-not-for-production-use-32}
     ttl-seconds: 28800
+  hospital:
+    # QSUT / Mother Teresa, Tirana — prototype geofence target
+    lat: 41.33420
+    lng: 19.83480
+    geofence-meters: 150

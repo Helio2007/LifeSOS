@@ -25,7 +25,8 @@ export function BedSeat({
 }) {
   const tone = priorityTone(bed.priority);
   const status = String(bed.status);
-  const statusClass = status === "NEEDS_CLEANING" ? "cleaning" : status.toLowerCase();
+  const statusClass =
+    status === "NEEDS_CLEANING" ? "cleaning" : status === "RESERVED" ? "reserved" : status.toLowerCase();
   const stripeId = `ls-stripes-${bed.id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const cls = [
     "ls-bed",
@@ -50,7 +51,8 @@ export function BedSeat({
       style={{ left: `${(bed.x / FLOOR_W) * 100}%`, top: `${(bed.y / FLOOR_H) * 100}%` }}
       aria-label={label}
       aria-pressed={selected}
-      disabled={assignMode && status !== "AVAILABLE"}
+      draggable={status === "OCCUPIED"}
+      disabled={assignMode && status !== "AVAILABLE" && status !== "RESERVED"}
       onMouseEnter={() => onHover(bed)}
       onMouseLeave={() => onHover(null)}
       onFocus={() => onHover(bed)}
@@ -60,6 +62,12 @@ export function BedSeat({
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           onSelect(bed);
+        }
+      }}
+      onDragStart={(event) => {
+        if (status === "OCCUPIED" && bed.emergencyId) {
+          event.dataTransfer.setData("text/lifesos-case", bed.emergencyId);
+          event.dataTransfer.effectAllowed = "move";
         }
       }}
       onDragOver={(event) => {
