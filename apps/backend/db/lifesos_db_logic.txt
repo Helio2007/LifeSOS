@@ -1,0 +1,79 @@
+LIFESOS DATABASE - LOGIC & RELATIONSHIPS (compact context file for LLMs)
+
+SYSTEM
+LifeSOS = school prototype for emergency medical response. Three clients (Mobile paramedics / Desktop ER doctors / Web admin) talk ONLY to a Spring Boot backend; backend talks to PostgreSQL. Clients never access the DB directly. Realtime alerts via WebSocket. AI only structures text; a human must verify it. All data is fictional.
+
+CONVENTIONS
+- PostgreSQL 14+, snake_case, all PKs are UUID (gen_random_uuid()) except audit_logs (BIGINT identity).
+- Enums are VARCHAR + CHECK (map with @Enumerated(STRING)). Values listed below are exact.
+- Timestamps are timestamptz. Tables with updated_at have a trigger that sets it. Tables with `version` use optimistic locking (@Version).
+- All FKs are ON DELETE RESTRICT (history is never deleted). Users are deactivated (status=INACTIVE), never deleted.
+- Files: lifesos_01_schema.sql (DDL), lifesos_02_seed_base.sql, lifesos_03_seed_demo_case.sql, lifesos_schema.dbml.
+
+ENTITY RELATIONSHIP MAP (A -> B means A has FK to B, many-to-one)
+users <- hospital_zones.head_doctor_id
+hospital_zones <- beds.zone_id
+users <- work_schedules.user_id, work_schedules.created_by ; ambulances <- work_schedules.ambulance_id
+users <- rfid_cards.user_id
+users <- patients.identified_by
+emergencies -> patients, ambulances, beds (assigned_bed_id, nullable), users (created_by_paramedic_id, assigned_doctor_id nullable)
+vital_signs -> emergencies, users (recorded_by)
+clinical_notes -> emergencies, users (author_id, verified_by nullable)
+treatments -> emergencies, users (performed_by)
+audit_logs -> users (performed_by, nullable), emergencies (emergency_id, nullable); entity_type + entity_id is a loose polymorphic reference (no FK)
+Central table = emergencies. Everything clinical hangs off emergency_id.
+
+TABLES (key columns only)
+users: username(unique), email(unique lower), password_hash(BCrypt), role, status, face_id_required(GENERATED from role), face_id_enrolled, face_id_public_key, failed_login_attempts, locked_until.
+  role: PARAMEDIC | DOCTOR | HEAD_DOCTOR | ADMIN ; status: ACTIVE | INACTIVE
+  Face ID is mandatory for PARAMEDIC and HEAD_DOCTOR. Only a device-bound PUBLIC KEY is stored, never biometric data.
+ambulances: vehicle_code(unique, e.g. AMB-01), plate_number(unique), status, latitude/longitude/last_location_update (live GPS; lat & lon both null or both set).
+  status: AVAILABLE | BUSY | OFFLINE
+hospital_zones: code(unique, e.g. ER-A), name, head_doctor_id (must be role HEAD_DOCTOR - trigger). The head doctor of a room uses RFID + Face ID.
+beds: zone_id, bed_number (unique per zone), status: AVAILABLE | OCCUPIED | NEEDS_CLEANING
+work_schedules: user_id (must be PARAMEDIC - trigger), ambulance_id, start_time, end_time, status SCHEDULED|CANCELLED, created_by (admin).
+  Same user cannot have overlapping SCHEDULED shifts (EXCLUDE gist). Two paramedics may share one ambulance.
+  Mobile login rule: allowed only if a SCHEDULED row exists with start_time <= now() < end_time for that user.
+rfid_cards: uid(unique, uppercase hex), user_id, status ACTIVE|INACTIVE|REVOKED, issued_at, expires_at, revoked_at(set iff REVOKED), last_used_at.
+  Max one ACTIVE card per user. A card identifies a person; the backend verifies it, RFID is not the user record.
+patients: is_unidentified, temp_identifier(unique, e.g. UNK-20261117-0001), national_id(unique, nullable), first_name/last_name (nullable ONLY if unidentified), date_of_birth, estimated_age, gender, blood_type, allergies, medical_notes, identified_at/by.
+  Rule: (identified AND first+last name set) OR (unidentified AND temp_identifier set). Supports unconscious/unknown patients; identity can be filled in later.
+emergencies: case_number(unique, auto EM-YYYY-NNNNNN), patient_id, ambulance_id, created_by_paramedic_id, assigned_doctor_id, assigned_bed_id, status, priority, chief_complaint, incident_address/lat/lon, estimated_arrival_at(ETA), created_at, en_route_at, arrived_at, treatment_started_at, completed_at.
+  status: CREATED -> EN_ROUTE -> ARRIVED -> IN_TREATMENT -> COMPLETED (forward only, one step at a time, enforced by trigger)
+  priority: CRITICAL | HIGH | MODERATE | LOW
+  Constraints: each status requires its timestamp (e.g. ARRIVED needs arrived_at); IN_TREATMENT/COMPLETED need assigned_doctor_id; completed_at set iff COMPLETED; timestamps must be chronological.
+  Role triggers: creator must be PARAMEDIC; doctor must be DOCTOR or HEAD_DOCTOR.
+  Partial unique indexes: one non-COMPLETED emergency per patient; one non-COMPLETED emergency per bed; one CREATED/EN_ROUTE emergency per ambulance (it is free again once patient ARRIVED).
+vital_signs: emergency_id, recorded_by, recorded_at, heart_rate, systolic_bp, diastolic_bp, temperature_c, spo2, respiratory_rate. Many rows per emergency (time series). At least one measurement required; systolic > diastolic; sys/dia both set or both null.
+clinical_notes: emergency_id, author_id, note_type SYMPTOMS|TRANSPORT|DOCTOR|OTHER, raw_content (original text/transcript), ai_structured_data (jsonb, AI PROPOSAL, null if AI unused or failed), ai_model, ai_processed_at, verified_data (jsonb, human-confirmed final), is_verified, verified_by, verified_at.
+  Rules: is_verified=true requires verified_by+verified_at (both null otherwise); a verified AI note must have verified_data. AI never decides; personnel confirm or correct.
+treatments: emergency_id, performed_by, treatment_type PROCEDURE|MEDICATION|INTERVENTION|OBSERVATION|OTHER, name, dosage, route, location AMBULANCE|EMERGENCY_ROOM, performed_at.
+audit_logs (APPEND-ONLY; UPDATE/DELETE blocked by trigger): performed_at, performed_by (null for unknown RFID/system), auth_method PASSWORD|FACE_ID|PASSWORD_FACE_ID|RFID|RFID_FACE_ID|SYSTEM, action, entity_type, entity_id, emergency_id, old_value/new_value (jsonb), success, ip_address, device_info, details.
+  action: LOGIN | LOGIN_FAILED | LOGOUT | RFID_SCAN | FACE_ID_VERIFY | CREATE | UPDATE | STATUS_CHANGE | DOCTOR_ASSIGNED | BED_ASSIGNED | BED_RELEASED | AI_VERIFIED | ACCESS_DENIED
+
+CARDINALITIES
+users 1:N rfid_cards | users 1:N work_schedules | ambulances 1:N work_schedules | hospital_zones 1:N beds
+patients 1:N emergencies (only one active at a time) | ambulances 1:N emergencies | beds 1:N emergencies (one active at a time)
+emergencies 1:N vital_signs / clinical_notes / treatments / audit_logs | users 1:N every action table (who did it)
+There is no N:M; the junction-like tables (work_schedules, rfid_cards) carry business meaning.
+
+END-TO-END FLOW (which tables change)
+1. Paramedic login: read users + work_schedules (must be in shift) -> insert audit_logs(LOGIN).
+2. Create emergency: select/insert patients -> insert emergencies(status=CREATED).
+3. Add data: insert vital_signs (repeatable), clinical_notes, treatments (location=AMBULANCE).
+4. Send: emergencies -> EN_ROUTE (en_route_at) + audit_logs(STATUS_CHANGE) + WebSocket event to Desktop/Web.
+5. Ambulance GPS: update ambulances.latitude/longitude/last_location_update continuously.
+6. ER doctor scans RFID: lookup rfid_cards.uid -> check status/expires_at/user.status -> update last_used_at -> audit_logs(RFID_SCAN or ACCESS_DENIED if unknown). Room head doctor also needs Face ID.
+7. Arrival/treatment: emergencies -> ARRIVED -> IN_TREATMENT; set assigned_doctor_id and assigned_bed_id; beds.status=OCCUPIED; audit_logs(DOCTOR_ASSIGNED, BED_ASSIGNED, STATUS_CHANGE).
+8. AI (optional): store ai_structured_data -> human sets verified_data/is_verified/verified_by/verified_at -> audit_logs(AI_VERIFIED).
+9. Close: emergencies -> COMPLETED (completed_at); beds.status=NEEDS_CLEANING; ambulances.status=AVAILABLE.
+Multi-table changes (status + bed + audit) must run in ONE backend transaction. The backend, not the DB, keeps beds.status and ambulances.status in sync.
+
+RULES ENFORCED BY THE DB (not only by backend)
+Shift overlap blocked; roles on work_schedules/zones/emergencies validated; status transitions forward-only; one active case per patient/bed; verified AI notes need human data; audit log immutable; no deletes of referenced rows.
+
+RULES LEFT TO THE BACKEND
+Password hashing, JWT, RBAC per role, Face ID verification, login-in-shift check, RFID lookup logic, WebSocket events, AI calls, keeping bed/ambulance status in sync with emergencies.
+
+DEMO DATA (seeds)
+All demo users share password Demo@2026. Seed 02 = initial state (7 users: 1 ADMIN, 1 HEAD_DOCTOR, 2 DOCTOR, 3 PARAMEDIC; 3 ambulances; 2 zones; 6 beds; 3 patients incl. 1 unidentified; RFID cards incl. 1 revoked; one paramedic has a shift only tomorrow to test blocked login; UID 04FFFFFFFF is intentionally unknown). Seed 03 = optional pre-built CRITICAL chest-pain case in IN_TREATMENT, with vitals, notes, treatments, audit trail, and a commented reset block.

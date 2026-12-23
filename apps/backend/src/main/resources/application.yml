@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: lifesos-backend
+  datasource:
+    url: jdbc:postgresql://${LIFESOS_DB_HOST:localhost}:${LIFESOS_DB_PORT:5432}/${LIFESOS_DB_NAME:lifesos}
+    username: ${LIFESOS_DB_USER:lifesos}
+    password: ${LIFESOS_DB_PASSWORD:lifesos}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,flyway
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: LifeSOS backend
+    schema-source: Notion Databaza (UUID model)
+    official-files: db/lifesos_01_schema.sql, db/lifesos_02_seed_base.sql, db/lifesos_03_seed_demo_case.sql
