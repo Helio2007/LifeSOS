@@ -220,7 +220,7 @@ export function ErProvider({ children }: { children: ReactNode }) {
   const [hospitalLat, setHospitalLat] = useState(41.3342);
   const [hospitalLng, setHospitalLng] = useState(19.8348);
   const [announcements, setAnnouncements] = useState<AnnouncementBanner[]>([]);
-  const [reconnecting, setReconnecting] = useState(false);
+  const [reconnecting, setReconnecting] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
   const upsert = useCallback((incoming: Emergency) => {

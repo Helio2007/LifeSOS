@@ -12,6 +12,7 @@ export function connectStomp(options: {
   onStatus: (reconnecting: boolean) => void;
   onReconnect: () => void;
 }): () => void {
+  options.onStatus(true);
   const client = new Client({
     brokerURL: wsUrl(options.httpBase),
     connectHeaders: { Authorization: `Bearer ${options.token}` },

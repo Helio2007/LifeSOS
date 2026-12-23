@@ -110,7 +110,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [lastUid, setLastUid] = useState<string | null>(null);
   const [overview, setOverview] = useState<Overview | null>(null);
-  const [reconnecting, setReconnecting] = useState(false);
+  const [reconnecting, setReconnecting] = useState(true);
   const [banners, setBanners] = useState<AnnouncementBanner[]>([]);
   const [demoCards, setDemoCards] = useState<Array<{ uid: string; name: string; role: string }>>([]);
 
@@ -283,7 +283,11 @@ export default function App() {
               <h1>Command Center</h1>
             </div>
             <div className="who">
-              {reconnecting ? <span className="ls-reconnect">Reconnecting…</span> : null}
+              {reconnecting ? (
+                <span className="ls-reconnect">Reconnecting</span>
+              ) : (
+                <span className="pill pill--ok">Connected</span>
+              )}
               <span className="avatar">{staff.initials ?? "AD"}</span>
               <div>
                 <strong>

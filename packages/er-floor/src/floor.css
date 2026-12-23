@@ -1022,6 +1022,16 @@
   font-size: 0.75rem;
 }
 
+.ls-connected,
+.pill--ok {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #102a24;
+  color: var(--ls-stable);
+  font-size: 0.75rem;
+  border: 1px solid var(--ls-stable);
+}
+
 .ls-floor > .ls-toast {
   position: absolute;
   top: 0.7rem;

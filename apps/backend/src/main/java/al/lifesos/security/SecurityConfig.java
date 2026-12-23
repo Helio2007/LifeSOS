@@ -38,6 +38,7 @@ public class SecurityConfig {
 								"/api/rfid/bind-targets")
 						.permitAll()
 						.requestMatchers("/ws/**").permitAll()
+						.requestMatchers("/api/ws/stats").authenticated()
 						.requestMatchers(HttpMethod.POST, "/api/er/moves", "/api/er/reserves",
 								"/api/er/emergencies/*/arrived")
 						.hasAnyRole("HEAD_DOCTOR", "ADMIN")

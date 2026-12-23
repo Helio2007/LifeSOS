@@ -235,6 +235,15 @@ h3 {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
 }
 
+.pill--ok {
+  background: #102a24;
+  color: var(--ls-stable);
+  border: 1px solid var(--ls-stable);
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+}
+
 .who {
   display: flex;
   align-items: center;
