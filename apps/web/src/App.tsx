@@ -3,6 +3,9 @@ import type { RfidVerifyResponse } from "@lifesos/contracts";
 import { WS_EVENTS } from "@lifesos/contracts";
 import {
   AnnouncementBanners,
+  AppNav,
+  ChatNotesPanel,
+  DirectoryPanel,
   FloorErrorBoundary,
   LiveErFloor,
   LiveMap,
@@ -12,8 +15,11 @@ import {
   toFloorRooms,
   type AmbulanceMarker,
   type AnnouncementBanner,
+  type AppView,
+  type DirectoryStaff,
   type FloorRole,
   type FloorRoomInput,
+  type TeamMessage,
 } from "@lifesos/er-floor";
 import { RfidCatcher } from "./RfidCatcher";
 import { connectStomp } from "./ws";
@@ -113,6 +119,18 @@ export default function App() {
   const [reconnecting, setReconnecting] = useState(true);
   const [banners, setBanners] = useState<AnnouncementBanner[]>([]);
   const [demoCards, setDemoCards] = useState<Array<{ uid: string; name: string; role: string }>>([]);
+  const [view, setView] = useState<AppView>("floor");
+  const [pendingAlert, setPendingAlert] = useState<{
+    id: string;
+    patient?: { fullName?: string | null };
+    priority?: string;
+    critical?: boolean;
+    ambulanceId?: string;
+    symptoms?: string[];
+  } | null>(null);
+  const [directoryStaff, setDirectoryStaff] = useState<DirectoryStaff[]>([]);
+  const [chatMessages, setChatMessages] = useState<TeamMessage[]>([]);
+  const [selectedEmergencyId, setSelectedEmergencyId] = useState<string | null>(null);
 
   const verify = useCallback(async (uid: string) => {
     setLastUid(uid);
@@ -181,6 +199,14 @@ export default function App() {
       return;
     }
     loadOverview(staff.token);
+    void fetch(`${API}/api/er/directory`, { headers: { Authorization: `Bearer ${staff.token}` } })
+      .then((res) => (res.ok ? res.json() : { staff: [] }))
+      .then((data: { staff?: DirectoryStaff[] }) => setDirectoryStaff(data.staff ?? []))
+      .catch(() => setDirectoryStaff([]));
+    void fetch(`${API}/api/er/chat`, { headers: { Authorization: `Bearer ${staff.token}` } })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((rows: TeamMessage[]) => setChatMessages(rows ?? []))
+      .catch(() => setChatMessages([]));
     const timer = window.setInterval(() => loadOverview(staff.token), 4000);
     return () => window.clearInterval(timer);
   }, [loadOverview, staff]);
@@ -190,12 +216,33 @@ export default function App() {
     return connectStomp({
       httpBase: API,
       token: staff.token,
-      destinations: ["/topic/command"],
+      destinations: ["/topic/command", "/topic/chat"],
       onStatus: setReconnecting,
       onReconnect: () => loadOverview(staff.token),
       onEvent: (event) => {
         const type = String(event.type ?? "");
         const payload = (event.payload ?? {}) as Record<string, unknown>;
+        if (type === WS_EVENTS.EMERGENCY_CREATED) {
+          setPendingAlert({
+            id: String(payload.id ?? ""),
+            patient: payload.patient as { fullName?: string | null } | undefined,
+            priority: payload.priority != null ? String(payload.priority) : undefined,
+            critical: Boolean(payload.critical),
+            ambulanceId: payload.ambulanceId != null ? String(payload.ambulanceId) : undefined,
+            symptoms: Array.isArray(payload.symptoms) ? payload.symptoms.map(String) : [],
+          });
+        }
+        if (type === WS_EVENTS.CHAT_MESSAGE) {
+          const incoming: TeamMessage = {
+            id: String(payload.id ?? crypto.randomUUID()),
+            body: String(payload.body ?? ""),
+            target: payload.target != null ? String(payload.target) : undefined,
+            author: payload.author != null ? String(payload.author) : undefined,
+          };
+          setChatMessages((prev) =>
+            prev.some((row) => row.id === incoming.id) ? prev : [...prev, incoming],
+          );
+        }
         if (type === WS_EVENTS.ANNOUNCEMENT) {
           const banner: AnnouncementBanner = {
             id: String(payload.id ?? crypto.randomUUID()),
@@ -276,7 +323,28 @@ export default function App() {
           </div>
         </div>
       ) : (
-        <div className="dash">
+        <>
+        {pendingAlert ? (
+          <div className="flash flash--session" role="alertdialog">
+            <div className="flash__card">
+              <p className="flash__kicker">{pendingAlert.critical ? "CRITICAL" : pendingAlert.priority ?? "Incoming"}</p>
+              <h2>{pendingAlert.patient?.fullName ?? "Incoming patient"}</h2>
+              <p>{(pendingAlert.symptoms ?? []).join(" · ")}</p>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setSelectedEmergencyId(pendingAlert.id);
+                  setView("floor");
+                  setPendingAlert(null);
+                }}
+              >
+                Open case
+              </button>
+            </div>
+          </div>
+        ) : null}
+        <div className="dash dash--app">
           <header className="topbar">
             <div>
               <p className="eyebrow">LifeSOS</p>
@@ -312,6 +380,7 @@ export default function App() {
             </div>
           </header>
 
+          <AppNav view={view} onView={setView} />
           <div className="dash__main">
             <div>
               <AnnouncementBanners
@@ -324,10 +393,31 @@ export default function App() {
               overview={overview}
               role={floorRoleOf(staff)}
               token={staff.token}
+              view={view}
+              selectedEmergencyId={selectedEmergencyId}
+              onSelectEmergency={setSelectedEmergencyId}
+              directoryStaff={directoryStaff}
+              chatMessages={chatMessages}
+              onChat={async (body, target) => {
+                const res = await fetch(`${API}/api/er/chat`, {
+                  method: "POST",
+                  headers: {
+                    Authorization: `Bearer ${staff.token}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({ body, target }),
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const row = (await res.json()) as TeamMessage;
+                setChatMessages((prev) =>
+                  prev.some((item) => item.id === row.id) ? prev : [...prev, row],
+                );
+              }}
               onRefresh={() => loadOverview(staff.token)}
             />
           </div>
         </div>
+        </>
       )}
     </>
   );
@@ -338,11 +428,23 @@ function CommandFloor({
   role,
   token,
   onRefresh,
+  view,
+  selectedEmergencyId,
+  onSelectEmergency,
+  directoryStaff,
+  chatMessages,
+  onChat,
 }: {
   overview: Overview | null;
   role: FloorRole;
   token: string;
   onRefresh: () => void;
+  view: AppView;
+  selectedEmergencyId: string | null;
+  onSelectEmergency: (id: string | null) => void;
+  directoryStaff: DirectoryStaff[];
+  chatMessages: TeamMessage[];
+  onChat: (body: string, target: string) => Promise<void>;
 }) {
   const rooms = useMemo(() => roomsFromOverview(overview), [overview]);
   const cases = useMemo(() => toFloorCases(overview?.emergencies ?? []), [overview]);
@@ -361,28 +463,64 @@ function CommandFloor({
   const hospitalLat = Number(overview?.hospital?.lat ?? 41.3342);
   const hospitalLng = Number(overview?.hospital?.lng ?? 19.8348);
 
+  if (view === "map") {
+    return (
+      <div className="command command--map">
+        <div className="command__map">
+          <FloorErrorBoundary name="command-map">
+            <LiveMap ambulances={ambulances} hospitalLat={hospitalLat} hospitalLng={hospitalLng} />
+          </FloorErrorBoundary>
+        </div>
+        <div className="command__panels">
+          <FleetPanel ambulances={overview?.ambulances ?? []} token={token} onRefresh={onRefresh} />
+          <BroadcastPanel token={token} onRefresh={onRefresh} />
+          <DemoPanel token={token} onRefresh={onRefresh} />
+        </div>
+      </div>
+    );
+  }
+  if (view === "directory") {
+    return (
+      <DirectoryPanel
+        staff={directoryStaff}
+        patients={cases}
+        onSelectPatient={(item) => onSelectEmergency(item.id)}
+      />
+    );
+  }
+  if (view === "chat") {
+    return (
+      <ChatNotesPanel
+        cases={cases}
+        selectedId={selectedEmergencyId}
+        onSelect={onSelectEmergency}
+        messages={chatMessages}
+        onSendChat={onChat}
+        onAddNote={async (id, text) => {
+          await fetch(`${API}/api/er/emergencies/${id}/notes`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ text }),
+          });
+          onRefresh();
+        }}
+      />
+    );
+  }
+
   return (
-    <div className="command">
-      <div className="command__map">
-        <FloorErrorBoundary name="command-map">
-          <LiveMap
-            ambulances={ambulances}
-            hospitalLat={hospitalLat}
-            hospitalLng={hospitalLng}
-          />
-        </FloorErrorBoundary>
-      </div>
-      <div className="command__panels">
-        <FleetPanel ambulances={overview?.ambulances ?? []} token={token} onRefresh={onRefresh} />
-        <BroadcastPanel token={token} onRefresh={onRefresh} />
-        <DemoPanel token={token} onRefresh={onRefresh} />
-      </div>
+    <div className="command command--floor">
       <FloorErrorBoundary name="command-floor">
         <LiveErFloor
           rooms={rooms}
           incoming={incoming}
           cases={cases}
           role={role}
+          selectedEmergencyId={selectedEmergencyId}
+          onSelectEmergencyId={onSelectEmergency}
           showIncoming
           showLiveMap={false}
           ambulances={ambulances}

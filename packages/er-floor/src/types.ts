@@ -32,6 +32,7 @@ export interface FloorCase {
   patient?: { id?: string; fullName?: string | null; age?: number; sex?: string } | null;
   symptoms?: string[];
   vitals?: FloorVitals | null;
+  notes?: Array<{ id: string; text: string; authorStaffId?: string; authorName?: string; createdAt?: string }>;
 }
 
 export type IntakePayload = {

@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
 import type { FloorBed, FloorCase, IntakePayload } from "./types";
 import { priorityTone } from "./types";
-import { LiveMap, type AmbulanceMarker } from "./LiveMap";
+import type { AmbulanceMarker } from "./LiveMap";
 import { patientNameOf } from "./names";
-import { FloorErrorBoundary } from "./FloorErrorBoundary";
 
 function etaLabel(item: FloorCase): string {
   if (item.etaMinutes != null) return `ETA ${item.etaMinutes} min`;
@@ -26,8 +25,6 @@ export function IncomingLane({
   selectedId,
   onSelect,
   ambulances = [],
-  hospitalLat,
-  hospitalLng,
   freeBeds = [],
   canAssign = false,
   onAssign,
@@ -75,7 +72,6 @@ export function IncomingLane({
       ) : (
         sorted.map((item) => {
           const tone = priorityTone(item.priority);
-          const amb = ambulances.find((row) => row.code === item.ambulanceId || row.id === item.ambulanceId);
           return (
             <article
               key={item.id}
@@ -103,16 +99,6 @@ export function IncomingLane({
                 <em>{etaLabel(item)}</em>
                 {item.noBedAssigned ? <em className="ls-warn">No bed assigned</em> : null}
               </button>
-              {amb ? (
-                <FloorErrorBoundary name="incoming-map">
-                  <LiveMap
-                    compact
-                    hospitalLat={hospitalLat}
-                    hospitalLng={hospitalLng}
-                    ambulances={amb ? [amb] : []}
-                  />
-                </FloorErrorBoundary>
-              ) : null}
               {canAssign && freeBeds.length > 0 ? (
                 <label className="ls-incoming__assign">
                   Assign

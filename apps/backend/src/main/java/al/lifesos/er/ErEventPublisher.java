@@ -40,4 +40,14 @@ public class ErEventPublisher {
 		messaging.convertAndSend(WsDestinations.COMMAND_CENTER, (Object) event);
 	}
 
+	public void publishChat(Object payload) {
+		Map<String, Object> event = new LinkedHashMap<>();
+		event.put("type", "chat.message");
+		event.put("occurredAt", Instant.now().toString());
+		event.put("payload", payload);
+		messaging.convertAndSend(WsDestinations.CHAT, (Object) event);
+		messaging.convertAndSend(WsDestinations.COMMAND_CENTER, (Object) event);
+		messaging.convertAndSend(WsDestinations.ER_ALERTS, (Object) event);
+	}
+
 }

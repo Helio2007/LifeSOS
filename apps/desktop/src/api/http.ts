@@ -236,4 +236,20 @@ export const httpApi = {
     });
     return toEmergency(row);
   },
+
+  async directory(token: string): Promise<{ staff: Array<Record<string, unknown>>; patients: BackendCase[] }> {
+    return request("/api/er/directory", { headers: auth(token) });
+  },
+
+  async listChat(token: string): Promise<Array<Record<string, unknown>>> {
+    return request("/api/er/chat", { headers: auth(token) });
+  },
+
+  async postChat(token: string, body: string, target: string): Promise<Record<string, unknown>> {
+    return request("/api/er/chat", {
+      method: "POST",
+      headers: auth(token),
+      body: JSON.stringify({ body, target }),
+    });
+  },
 };

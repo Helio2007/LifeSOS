@@ -124,15 +124,16 @@
 
 .ls-body {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 320px;
+  grid-template-columns: 260px minmax(0, 1fr);
   min-height: 0;
   min-width: 0;
   height: 100%;
   overflow: hidden;
+  position: relative;
 }
 
 .ls-body--wide {
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .ls-lane,
@@ -155,11 +156,17 @@
 }
 
 .ls-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
   width: 320px;
+  z-index: 8;
   border-right: 0;
   border-left: 1px solid var(--ls-line);
-  box-shadow: -18px 0 40px rgba(0, 0, 0, 0.22);
+  box-shadow: -18px 0 40px rgba(0, 0, 0, 0.38);
   animation: ls-panel-in var(--ls-motion-panel) var(--ls-spring);
+  pointer-events: auto;
 }
 
 .ls-map-wrap {
@@ -1002,7 +1009,7 @@
 
 @media (max-width: 1100px) {
   .ls-body {
-    grid-template-columns: 220px minmax(0, 1fr) 260px;
+    grid-template-columns: 220px minmax(0, 1fr);
   }
 
   .ls-lane {
@@ -1229,5 +1236,144 @@
   border: 1px solid var(--ls-line);
   border-radius: var(--ls-radius-sm);
   padding: 0.35rem 0.7rem;
+  cursor: pointer;
+}
+
+.ls-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0.7rem 0.55rem;
+  border-right: 1px solid var(--ls-line);
+  background: var(--ls-bg-raise);
+  overflow: auto;
+}
+
+.ls-nav__item {
+  display: grid;
+  gap: 0.1rem;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--ls-radius-sm);
+  padding: 0.55rem 0.6rem;
+  cursor: pointer;
+}
+
+.ls-nav__item span {
+  color: var(--ls-muted);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ls-nav__item--on {
+  background: var(--ls-bg-panel);
+  border-color: var(--ls-info);
+}
+
+.ls-dir,
+.ls-chat {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  gap: 0;
+}
+
+.ls-dir section,
+.ls-chat section {
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem 1.2rem;
+  border-right: 1px solid var(--ls-line);
+}
+
+.ls-dir ul,
+.ls-chat ul,
+.ls-chat ol {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.ls-dir li,
+.ls-chat__hit {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--ls-line);
+  border-radius: var(--ls-radius-sm);
+  background: var(--ls-bg-panel);
+}
+
+.ls-dir em,
+.ls-chat em {
+  color: var(--ls-muted);
+  font-style: normal;
+  font-size: 0.78rem;
+}
+
+.ls-dir button,
+.ls-chat__hit,
+.ls-chat form button,
+.ls-chat form select,
+.ls-chat form input,
+.ls-chat form textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--ls-bg);
+  border: 1px solid var(--ls-line);
+  border-radius: var(--ls-radius-sm);
+}
+
+.ls-dir button,
+.ls-chat__hit {
+  width: 100%;
+  text-align: left;
+  padding: 0.45rem 0.55rem;
+  cursor: pointer;
+}
+
+.ls-chat__hit--on {
+  border-color: var(--ls-info);
+}
+
+.ls-chat__split {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 0.75rem;
+  min-height: 0;
+}
+
+.ls-chat__log {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.ls-chat__log li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--ls-line);
+  border-radius: var(--ls-radius-sm);
+}
+
+.ls-chat form {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+
+.ls-chat form button {
+  padding: 0.4rem 0.65rem;
   cursor: pointer;
 }

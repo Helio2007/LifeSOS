@@ -53,6 +53,50 @@ h3 {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.dash--app {
+  grid-template-columns: 148px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.dash--app .topbar {
+  grid-column: 1 / -1;
+}
+
+.dash--app .ls-nav {
+  grid-row: 2;
+}
+
+.dash--app .dash__main {
+  grid-row: 2;
+}
+
+.command--floor,
+.command--map {
+  min-height: 0;
+  height: 100%;
+}
+
+.command--map {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.flash {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 10, 16, 0.72);
+}
+
+.flash__card {
+  width: min(28rem, calc(100% - 2rem));
+  padding: 1.2rem 1.3rem;
+  border: 1px solid var(--ls-line, #1e3344);
+  border-radius: 12px;
+  background: #0b1620;
+}
+
 .dash__main {
   min-height: 0;
   min-width: 0;
