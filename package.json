@@ -13,6 +13,8 @@
     "desktop": "npm run dev -w @lifesos/desktop",
     "desktop:electron": "npm run electron -w @lifesos/desktop",
     "desktop:build": "npm run build -w @lifesos/desktop",
+    "desktop:dist": "npm run dist:win -w @lifesos/desktop",
+    "desktop:dist:linux": "npm run dist:linux -w @lifesos/desktop",
     "desktop:typecheck": "npm run typecheck -w @lifesos/desktop",
     "web": "npm run dev -w @lifesos/web",
     "web:build": "npm run build -w @lifesos/web",

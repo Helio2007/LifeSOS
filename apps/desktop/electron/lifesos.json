@@ -1,0 +1,7 @@
+{
+  "apiBase": "http://127.0.0.1:8080",
+  "kiosk": false,
+  "fullscreen": false,
+  "width": 1440,
+  "height": 900
+}

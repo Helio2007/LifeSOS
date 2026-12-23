@@ -2,9 +2,13 @@ import type { Emergency, RfidVerifyRequest, RfidVerifyResponse } from "@lifesos/
 import { ApiError } from "../mock/inProcessApi";
 import type { ErRoomView } from "./rooms";
 
-export const API_BASE = (
-  (import.meta.env.VITE_API_BASE as string | undefined) || "http://127.0.0.1:8080"
-).replace(/\/$/, "");
+function runtimeApiBase(): string {
+  const fromApp = typeof window !== "undefined" ? window.lifesos?.apiBase : undefined;
+  const fromEnv = import.meta.env.VITE_API_BASE as string | undefined;
+  return String(fromApp || fromEnv || "http://127.0.0.1:8080").replace(/\/$/, "");
+}
+
+export const API_BASE = runtimeApiBase();
 
 export function backendConfigured(): boolean {
   return API_BASE.length > 0;
