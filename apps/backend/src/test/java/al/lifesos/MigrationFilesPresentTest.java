@@ -18,6 +18,7 @@ class MigrationFilesPresentTest {
 		assertThat(new ClassPathResource("db/migration/V7__rfid_one_active_card_per_user.sql").exists()).isTrue();
 		assertThat(new ClassPathResource("db/migration/V8__triage_intake.sql").exists()).isTrue();
 		assertThat(new ClassPathResource("db/migration/V9__er_floor_36_beds.sql").exists()).isTrue();
+		assertThat(new ClassPathResource("db/migration/V10__three_cleaning_beds.sql").exists()).isTrue();
 	}
 
 }

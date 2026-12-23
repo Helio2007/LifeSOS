@@ -1176,9 +1176,17 @@
 
 .ls-live-map--full,
 .ls-view {
-  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   min-width: 0;
+  align-self: stretch;
+}
+
+.ls-view .ls-live-map,
+.ls-view .leaflet-container {
+  min-height: 0;
+  height: 100%;
 }
 
 .ls-fleet {
